@@ -2,12 +2,14 @@ package cajas
 
 import (
 	"backend/internal/empleados"
+	"backend/internal/pgerrors"
 	"errors"
 	"net/http"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 const (
@@ -44,6 +46,14 @@ type CerrarTurnoRequest struct {
 	SaldoReal *float64 `json:"saldo_real" binding:"required,gte=0"`
 }
 
+type turnoAbiertoError struct {
+	ID string
+}
+
+func (e *turnoAbiertoError) Error() string {
+	return "Ya existe un turno abierto para este usuario"
+}
+
 // CrearTurno persiste un nuevo turno de caja en estado abierto.
 func CrearTurno(db *gorm.DB, turno *TurnoCaja) error {
 	return db.Create(turno).Error
@@ -69,25 +79,37 @@ func ObtenerTurnoPorID(db *gorm.DB, id string) (*TurnoCaja, error) {
 }
 
 // CerrarTurno finaliza un turno abierto, calculando la diferencia entre saldo real y esperado.
+// Bloquea la fila del turno para que dos cierres simultáneos no se pisen.
 func CerrarTurno(db *gorm.DB, turnoID string, saldoReal float64) (*TurnoCaja, error) {
 	var turno TurnoCaja
-	if err := db.First(&turno, "id = ?", turnoID).Error; err != nil {
-		return nil, err
-	}
+	err := db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&turno, "id = ?", turnoID).Error; err != nil {
+			return err
+		}
 
-	if turno.Estado == EstadoTurnoCerrado {
-		return nil, errors.New("El turno ya se encuentra cerrado")
-	}
+		if turno.Estado == EstadoTurnoCerrado {
+			return errors.New("El turno ya se encuentra cerrado")
+		}
 
-	ahora := time.Now()
-	diferencia := saldoReal - turno.SaldoEsperado
+		ahora := time.Now()
+		diferencia := saldoReal - turno.SaldoEsperado
 
-	turno.SaldoReal = saldoReal
-	turno.Diferencia = diferencia
-	turno.FechaCierre = &ahora
-	turno.Estado = EstadoTurnoCerrado
+		if err := tx.Model(&TurnoCaja{}).Where("id = ?", turno.ID).Updates(map[string]interface{}{
+			"saldo_real":   saldoReal,
+			"diferencia":   diferencia,
+			"fecha_cierre": ahora,
+			"estado":       EstadoTurnoCerrado,
+		}).Error; err != nil {
+			return err
+		}
 
-	if err := db.Save(&turno).Error; err != nil {
+		turno.SaldoReal = saldoReal
+		turno.Diferencia = diferencia
+		turno.FechaCierre = &ahora
+		turno.Estado = EstadoTurnoCerrado
+		return nil
+	})
+	if err != nil {
 		return nil, err
 	}
 	return &turno, nil
@@ -128,32 +150,49 @@ func (ctrl *TurnoController) AbrirTurno(c *gin.Context) {
 		return
 	}
 
-	// Evitar múltiples turnos abiertos para el mismo usuario
-	turnoExistente, err := ObtenerTurnoActivoPorUsuario(ctrl.db, usuarioID)
-	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Error al verificar turnos activos"})
-		return
-	}
-	if turnoExistente != nil {
-		c.JSON(http.StatusConflict, gin.H{
-			"error":    "Ya existe un turno abierto para este usuario",
-			"id_turno": turnoExistente.ID,
-		})
-		return
-	}
+	// Verificar y crear el turno dentro de la misma transacción. El advisory
+	// lock serializa las aperturas del mismo usuario y evita que dos peticiones
+	// simultáneas creen dos turnos abiertos.
+	var nuevoTurno TurnoCaja
+	err := ctrl.db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Exec("SELECT pg_advisory_xact_lock(hashtext(?)::bigint)", usuarioID).Error; err != nil {
+			return err
+		}
 
-	nuevoTurno := TurnoCaja{
-		UsuarioID:     usuarioID,
-		CajaID:        req.CajaID,
-		SaldoInicial:  *req.SaldoInicial,
-		SaldoEsperado: *req.SaldoInicial,
-		SaldoReal:     0,
-		Diferencia:    0,
-		FechaApertura: time.Now(),
-		Estado:        EstadoTurnoAbierto,
-	}
+		turnoExistente, err := ObtenerTurnoActivoPorUsuario(tx, usuarioID)
+		if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+			return err
+		}
+		if turnoExistente != nil {
+			return &turnoAbiertoError{ID: turnoExistente.ID}
+		}
 
-	if err := CrearTurno(ctrl.db, &nuevoTurno); err != nil {
+		nuevoTurno = TurnoCaja{
+			UsuarioID:     usuarioID,
+			CajaID:        req.CajaID,
+			SaldoInicial:  *req.SaldoInicial,
+			SaldoEsperado: *req.SaldoInicial,
+			SaldoReal:     0,
+			Diferencia:    0,
+			FechaApertura: time.Now(),
+			Estado:        EstadoTurnoAbierto,
+		}
+
+		return CrearTurno(tx, &nuevoTurno)
+	})
+	if err != nil {
+		var abierto *turnoAbiertoError
+		if errors.As(err, &abierto) {
+			c.JSON(http.StatusConflict, gin.H{
+				"error":    abierto.Error(),
+				"id_turno": abierto.ID,
+			})
+			return
+		}
+		if pgerrors.EsViolacionUnica(err) {
+			c.JSON(http.StatusConflict, gin.H{"error": "Ya existe un turno abierto para este usuario"})
+			return
+		}
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "No se pudo abrir el turno de caja"})
 		return
 	}

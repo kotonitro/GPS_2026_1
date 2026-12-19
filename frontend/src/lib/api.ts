@@ -37,6 +37,7 @@ export interface Producto {
 	nombre: string;
 	descripcion: string;
 	stock: number;
+	stock_anterior?: number;
 	stock_minimo: number;
 	precio: number;
 	marca: string;
