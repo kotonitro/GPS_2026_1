@@ -175,9 +175,61 @@ Prettier está configurado con tabs, comillas simples, sin coma final y `printWi
 
 No usa `go mod tidy` para no modificar archivos en CI.
 
+## Flujo de ramas y PRs
+
+`main` está protegida en GitHub y solo recibe cambios por Pull Request:
+
+- PR obligatorio (sin push directo ni force-push) y prohibido borrar `main`.
+- Checks requeridos: **Backend (formato, vet, tests y build)** y
+  **Frontend (check, lint y build)**, con la rama actualizada respecto a `main` (strict).
+- Se exige conversación resuelta y la protección también aplica a administradores.
+- Al mergear, la rama de origen se borra automáticamente.
+
+Convención de nombres para ramas cortas creadas desde `main`:
+
+| Prefijo | Uso | Ejemplo |
+| --- | --- | --- |
+| `feat/` | Funcionalidad nueva | `feat/reportes-ventas` |
+| `fix/` | Corrección de bug o seguridad | `fix/cors-configurable` |
+| `chore/` | Mantenimiento, dependencias, config | `chore/ci-y-readme` |
+| `ci/` | Workflows y pipeline | `ci/deploy-tras-ci` |
+| `test/` | Tests y cobertura | `test/dsn-configurable-y-cobertura` |
+| `docs/` | Documentación | `docs/flujo-ramas-y-deploy` |
+
+Ciclo recomendado:
+
+1. Actualiza `main` y crea la rama: `git checkout main; git pull; git checkout -b fix/mi-fix`.
+2. Haz cambios acotados (un tema por rama/PR) con sus tests.
+3. Ejecuta los checks locales que apliquen (`gofmt`, `go vet`, `go test`, `npm run lint`, etc.).
+4. Abre el PR hacia `main` explicando qué cambia, cómo se verificó y riesgos/despliegue.
+5. Espera CI en verde, revisión y aprobación humana antes de mergear.
+6. Tras el merge, borra la rama local (`git branch -d <rama>`); la remota se elimina sola.
+
+Higiene de ramas:
+
+```bash
+git fetch --prune                 # limpiar referencias remotas borradas
+git branch -vv                    # ramas locales y su seguimiento
+git branch -r                     # ramas remotas
+```
+
+Las ramas mergeadas o de PRs cerradas se eliminan en local y remoto; las dependencias
+(Dependabot) se integran o cierran con su PR asociado, sin dejar ramas huérfanas.
+
 ## Deploy
 
-El deploy está en `.github/workflows/deploy-cd.yaml` y se dispara en cada `push` a `main`:
+El deploy está en `.github/workflows/deploy-cd.yaml` y **solo se ejecuta después de que el CI
+termine en verde en `main`** (o manualmente con `workflow_dispatch`):
+
+- Se dispara con `workflow_run` sobre la conclusión `success` de `Integración Continua (CI)`
+  para `push` en `main`, y solo si el repositorio y la rama coinciden.
+- Hace checkout del commit exacto que pasó CI (`head_sha`), no de un `main` más nuevo.
+- Usa el entorno `production` (permite configurar revisores obligatorios en GitHub) y
+  `concurrency: deploy-production` para evitar dos deploys simultáneos.
+- Las actions están fijadas a versión: `appleboy/ssh-action@v1.2.5` y
+  `appleboy/scp-action@v1.0.0`.
+
+Pasos del deploy:
 
 1. Compila el backend en el servidor (por SSH), reemplaza el binario `gps-backend`, lo reinicia
    con `nohup` y verifica `http://localhost:8080/health`; si falla, hace rollback al binario anterior.
@@ -186,3 +238,6 @@ El deploy está en `.github/workflows/deploy-cd.yaml` y se dispara en cada `push
 Requiere los secretos `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY` y `DEPLOY_PORT` configurados
 en GitHub. El frontend no se despliega a través de Docker en producción; localmente se usa el flujo
 de Docker Compose.
+
+> **Importante:** mergear un PR a `main` dispara CI y, si pasa, el deploy a producción. Antes de
+> mergear cambios de entorno o autenticación, revisa el `.env` del servidor.
