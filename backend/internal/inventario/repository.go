@@ -1,9 +1,16 @@
 package inventario
 
 import (
+	"backend/internal/pgerrors"
 	"errors"
+
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
+
+// ErrStockDesactualizado se devuelve cuando un ajuste de stock basado en la
+// vista del formulario dejaría el stock en negativo (hubo ventas concurrentes).
+var ErrStockDesactualizado = errors.New("El stock cambió mientras editabas el producto; recarga los datos e inténtalo de nuevo")
 
 // ---- PRODUCTOS ----
 // Recibe la BD y un puntero al producto para inyectarle el UUID
@@ -41,18 +48,45 @@ func ObtenerProductoPorCodigo(db *gorm.DB, codigo string) (*Producto, error) {
 }
 
 // ActualizarProducto actualiza los datos de un producto en la base de datos.
+// Si datosNuevos.StockAnterior viene informado, el stock se ajusta como delta
+// sobre el valor actual bloqueado en la transacción, de modo que una venta
+// concurrente no se pierde. Si no viene, se mantiene el comportamiento de
+// fijar el stock al valor recibido.
 func ActualizarProducto(db *gorm.DB, productoExistente *Producto, datosNuevos *Producto) error {
-	return db.Model(productoExistente).Updates(map[string]interface{}{
-		"nombre":        datosNuevos.Nombre,
-		"descripcion":   datosNuevos.Descripcion,
-		"stock":         datosNuevos.Stock,
-		"stock_minimo":  datosNuevos.StockMinimo,
-		"precio":        datosNuevos.Precio,
-		"unidad":        datosNuevos.Unidad,
-		"marca":         datosNuevos.Marca,
-		"codigo_barras": datosNuevos.CodigoBarras,
-		"categoria_id":  datosNuevos.CategoriaID,
-	}).Error
+	return db.Transaction(func(tx *gorm.DB) error {
+		var actual Producto
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&actual, "id = ?", productoExistente.ID).Error; err != nil {
+			return err
+		}
+
+		nuevoStock := datosNuevos.Stock
+		if datosNuevos.StockAnterior != nil {
+			delta := datosNuevos.Stock - *datosNuevos.StockAnterior
+			nuevoStock = actual.Stock + delta
+			if nuevoStock < 0 {
+				return ErrStockDesactualizado
+			}
+		}
+
+		if err := tx.Model(&Producto{}).Where("id = ?", actual.ID).Updates(map[string]interface{}{
+			"nombre":        datosNuevos.Nombre,
+			"descripcion":   datosNuevos.Descripcion,
+			"stock":         nuevoStock,
+			"stock_minimo":  datosNuevos.StockMinimo,
+			"precio":        datosNuevos.Precio,
+			"unidad":        datosNuevos.Unidad,
+			"marca":         datosNuevos.Marca,
+			"codigo_barras": datosNuevos.CodigoBarras,
+			"categoria_id":  datosNuevos.CategoriaID,
+		}).Error; err != nil {
+			if pgerrors.EsViolacionCheck(err) {
+				return ErrStockDesactualizado
+			}
+			return err
+		}
+
+		return nil
+	})
 }
 
 // Desactivamos un producto en la base de datos, marcándolo como descontinuado

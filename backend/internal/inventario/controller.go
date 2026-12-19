@@ -1,6 +1,7 @@
 package inventario
 
 import (
+	"errors"
 	"net/http"
 	"regexp"
 
@@ -112,6 +113,10 @@ func (ctrl *InventarioController) UpdateProducto(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Operación rechazada: El stock no puede ser negativo"})
 		return
 	}
+	if datosNuevos.StockAnterior != nil && *datosNuevos.StockAnterior < 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Operación rechazada: El stock anterior no puede ser negativo"})
+		return
+	}
 	if datosNuevos.Precio <= 0 {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Operación rechazada: El precio debe ser mayor a cero"})
 		return
@@ -124,13 +129,22 @@ func (ctrl *InventarioController) UpdateProducto(c *gin.Context) {
 	}
 
 	if err := ActualizarProducto(ctrl.db, &productoExistente, &datosNuevos); err != nil {
+		if errors.Is(err, ErrStockDesactualizado) {
+			c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
+			return
+		}
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "No se pudieron guardar los cambios en la base de datos"})
 		return
 	}
 
+	productoActualizado, err := ObtenerProductoPorID(ctrl.db, id)
+	if err != nil {
+		productoActualizado = &productoExistente
+	}
+
 	c.JSON(http.StatusOK, gin.H{
 		"mensaje":  "Producto actualizado correctamente",
-		"producto": productoExistente,
+		"producto": productoActualizado,
 	})
 }
 

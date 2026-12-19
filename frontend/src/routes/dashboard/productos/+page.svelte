@@ -403,6 +403,12 @@
 			id_categoria: selectedCatId
 		};
 
+		if (editingProducto) {
+			// Enviar el stock con el que se abrió el formulario para que el backend
+			// aplique el cambio como delta y no pise ventas concurrentes.
+			payload.stock_anterior = editingProducto.stock;
+		}
+
 		try {
 			if (editingProducto) {
 				await apiProductos.update(editingProducto.id_producto, payload);
