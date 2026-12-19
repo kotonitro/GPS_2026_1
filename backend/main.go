@@ -45,7 +45,7 @@ func main() {
 	db := database.Connect(cfg)
 	database.Migrations(db)
 
-	config.InitialSetup(db)
+	config.InitialSetup(db, cfg)
 
 	validations.ValidationsConfig()
 
@@ -64,7 +64,7 @@ func main() {
 	r.Use(cors.New(corsCfg))
 	api := r.Group("/api")
 
-	authCtrl := auth.NewAuthController(db, cfg.JWTSecret, cfg.CookieDomain)
+	authCtrl := auth.NewAuthController(db, cfg.JWTSecret, cfg.CookieDomain, cfg.CookieSecure)
 	authMiddleware := authCtrl.AuthMiddleware()
 
 	auth.RoutesConfig(api, authCtrl, authMiddleware)

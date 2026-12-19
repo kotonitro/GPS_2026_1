@@ -67,13 +67,19 @@ Cada dominio del backend sigue la misma convención: `modelos.go`, `repositorio.
 | `DB_PASSWORD` | Contraseña de PostgreSQL | `tu_password_seguro_aqui` |
 | `DB_NAME` | Nombre de la base de datos | `pos_db` |
 | `DB_PORT` | Puerto de PostgreSQL | `5432` |
-| `JWT_SECRET` | Clave para firmar los tokens JWT | cadena aleatoria de 64 caracteres |
+| `JWT_SECRET` | Clave para firmar los tokens JWT (mínimo 32 caracteres) | cadena aleatoria de 64 caracteres |
 | `COOKIE_DOMAIN` | Dominio de la cookie de sesión | `146.83.198.35` (local: `localhost`) |
-| `FRONT_URL` | URL del frontend (CORS) | `http://146.83.198.35` |
+| `COOKIE_SECURE` | Envía la cookie solo por HTTPS (`true`/`false`) | `false` en local/HTTP, `true` con HTTPS |
+| `FRONT_URL` | URL del frontend (CORS; admite varios orígenes separados por coma) | `http://146.83.198.35` |
 | `VITE_API_URL` | URL base de la API que usa el frontend | `http://146.83.198.35/api` |
+| `INITIAL_ADMIN_USER` | Usuario del admin inicial (solo si no existe ninguno) | vacío o usuario elegido |
+| `INITIAL_ADMIN_PASSWORD` | Contraseña del admin inicial (mínimo 8 caracteres) | vacío o contraseña segura |
 
-`backend/internal/config` falla al arrancar si falta alguna variable `DB_*` o `JWT_SECRET`.
-`COOKIE_DOMAIN` y `FRONT_URL` tienen valores por defecto (`localhost` y `http://localhost:5173`).
+`backend/internal/config` falla al arrancar si falta alguna variable `DB_*` o `JWT_SECRET`, si
+`JWT_SECRET` tiene menos de 32 caracteres, o si se define solo una de las dos variables
+`INITIAL_ADMIN_*`. `COOKIE_DOMAIN` y `FRONT_URL` tienen valores por defecto (`localhost` y
+`http://localhost:5173`); `COOKIE_SECURE` es `false` por defecto. En producción con HTTPS,
+define `COOKIE_SECURE=true`.
 
 **Nunca commitees `.env`**: contiene credenciales y secretos reales. Ya está en `.gitignore`;
 versiona solo cambios en `.env.example` con valores de ejemplo.
@@ -92,8 +98,10 @@ Servicios:
 - Frontend (Vite): `http://localhost:5173`
 
 Al arrancar, el backend ejecuta `AutoMigrate` y siembra los datos iniciales:
-roles `Admin` y `Empleado`, usuario `admin` / `Admin123.`, caja `Caja Principal` y los medios
-de pago `Efectivo`, `Tarjeta` y `Fiado`.
+roles `Admin` y `Empleado`, caja `Caja Principal` y los medios de pago `Efectivo`, `Tarjeta` y
+`Fiado`. El administrador inicial **solo** se crea si defines `INITIAL_ADMIN_USER` e
+`INITIAL_ADMIN_PASSWORD` (mínimo 8 caracteres) y todavía no existe ningún admin; si faltan, el
+backend arranca sin crear credenciales por defecto y lo avisa en el log.
 
 ## Ejecución local (sin Docker)
 
