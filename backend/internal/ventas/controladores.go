@@ -4,14 +4,17 @@ import (
 	"backend/internal/cajas"
 	"backend/internal/clientes"
 	"backend/internal/inventario"
+	"backend/internal/pgerrors"
 	"backend/internal/promociones"
 	"errors"
 	"math"
 	"net/http"
+	"sort"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 func calcularDescuentoItem(cantidad int, precio float64, promo promociones.Promocion) float64 {
@@ -63,11 +66,17 @@ type SyncResultado struct {
 	Error  string `json:"error,omitempty"`
 }
 
+var ErrVentaDuplicada = errors.New("La venta ya fue sincronizada")
+
 func (ctrl *VentasController) procesarVentaIndividual(tx *gorm.DB, venta *Venta, empleadoID string, respectOriginalDate bool) error {
 	venta.EmpleadoID = empleadoID
 
 	if !respectOriginalDate || venta.FechaEmision.IsZero() {
 		venta.FechaEmision = time.Now()
+	}
+
+	if len(venta.Detalles) == 0 {
+		return errors.New("La venta debe incluir al menos un producto")
 	}
 
 	var activePromos []promociones.Promocion
@@ -76,23 +85,48 @@ func (ctrl *VentasController) procesarVentaIndividual(tx *gorm.DB, venta *Venta,
 		return err
 	}
 
+	// Bloquear los productos en orden estable para evitar deadlocks y validar
+	// el stock con la fila ya bloqueada (no con una lectura previa).
+	idsSet := make(map[string]struct{}, len(venta.Detalles))
+	for _, detalle := range venta.Detalles {
+		if detalle.Cantidad <= 0 {
+			return errors.New("La cantidad de cada producto debe ser mayor a cero")
+		}
+		idsSet[detalle.ProductoID] = struct{}{}
+	}
+
+	idsProductos := make([]string, 0, len(idsSet))
+	for id := range idsSet {
+		idsProductos = append(idsProductos, id)
+	}
+	sort.Strings(idsProductos)
+
+	productos := make(map[string]*inventario.Producto, len(idsProductos))
+	for _, id := range idsProductos {
+		var producto inventario.Producto
+		err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ?", id).First(&producto).Error
+		if err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return errors.New("El producto " + id + " no existe")
+			}
+			return err
+		}
+		productos[id] = &producto
+	}
+
 	var totalDescuento float64 = 0
 	var totalVenta float64 = 0
+	cantidadesPorProducto := make(map[string]int, len(idsProductos))
 
 	for i, detalle := range venta.Detalles {
-		var producto inventario.Producto
-		if err := tx.First(&producto, "id = ?", detalle.ProductoID).Error; err != nil {
-			return errors.New("El producto " + detalle.ProductoID + " no existe")
-		}
+		producto := productos[detalle.ProductoID]
 
 		if producto.Stock < detalle.Cantidad {
 			return errors.New("Stock insuficiente para: " + producto.Nombre)
 		}
 
 		producto.Stock -= detalle.Cantidad
-		if err := tx.Save(&producto).Error; err != nil {
-			return err
-		}
+		cantidadesPorProducto[detalle.ProductoID] += detalle.Cantidad
 
 		var bestDiscount float64 = 0
 		for _, promo := range activePromos {
@@ -115,13 +149,34 @@ func (ctrl *VentasController) procesarVentaIndividual(tx *gorm.DB, venta *Venta,
 	venta.MontoDescuento = totalDescuento
 	venta.MontoTotal = totalVenta
 
+	// Descontar solo la columna stock (no reescribir la fila completa del
+	// producto, lo que pisaría cambios concurrentes de precio/nombre/stock).
+	for _, id := range idsProductos {
+		cantidad := cantidadesPorProducto[id]
+		resultado := tx.Model(&inventario.Producto{}).
+			Where("id = ?", id).
+			UpdateColumn("stock", gorm.Expr("stock - ?", cantidad))
+		if resultado.Error != nil {
+			return resultado.Error
+		}
+		if resultado.RowsAffected != 1 {
+			return errors.New("No se pudo actualizar el stock del producto " + id)
+		}
+	}
+
 	if err := tx.Create(&venta).Error; err != nil {
+		if pgerrors.EsViolacionUnica(err) {
+			return ErrVentaDuplicada
+		}
 		return err
 	}
 
 	if venta.MetodoID == cajas.MetodoPagoEfectivoID {
 		var turnoActivo cajas.TurnoCaja
-		if err := tx.Where("usuario_id = ? AND estado = ?", empleadoID, cajas.EstadoTurnoAbierto).First(&turnoActivo).Error; err != nil {
+		err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where("usuario_id = ? AND estado = ?", empleadoID, cajas.EstadoTurnoAbierto).
+			First(&turnoActivo).Error
+		if err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {
 				return errors.New("No hay un turno de caja abierto para registrar ventas en efectivo")
 			}
@@ -228,7 +283,11 @@ func (ctrl *VentasController) SyncVentasOffline(c *gin.Context) {
 		})
 
 		if err != nil {
-			resultados = append(resultados, SyncResultado{ID: venta.ID, Status: "error", Error: err.Error()})
+			if errors.Is(err, ErrVentaDuplicada) {
+				resultados = append(resultados, SyncResultado{ID: venta.ID, Status: "duplicado", Error: ErrVentaDuplicada.Error()})
+			} else {
+				resultados = append(resultados, SyncResultado{ID: venta.ID, Status: "error", Error: err.Error()})
+			}
 		} else {
 			resultados = append(resultados, SyncResultado{ID: venta.ID, Status: "ok"})
 		}
