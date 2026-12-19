@@ -1,0 +1,180 @@
+# GPS 2026-1 — POS / Minimarket
+
+Sistema de punto de venta (POS) para minimarket: gestiona ventas, cajas, productos e inventario,
+clientes, empleados, promociones, roles y medios de pago, con autenticación por JWT en cookie.
+
+## Stack
+
+| Capa | Tecnología |
+| --- | --- |
+| Backend | Go 1.26.3, Gin, GORM, PostgreSQL 17 (driver `gorm.io/driver/postgres`), JWT, godotenv |
+| Frontend | SvelteKit 2 + Svelte 5 (runes), Vite 8, TypeScript, Tailwind CSS 4 |
+| Base de datos | PostgreSQL (`postgres:17.10-alpine`) |
+| Orquestación local | Docker Compose (Air para hot-reload del backend) |
+| CI/CD | GitHub Actions |
+
+## Estructura del proyecto
+
+```text
+.
+├── backend/                    # API en Go
+│   ├── main.go                 # Entrypoint: carga config, migra, siembra datos y monta /api
+│   ├── go.mod / go.sum
+│   ├── Dockerfile              # Imagen golang:1.26.3-alpine
+│   ├── .air.toml               # Hot-reload en desarrollo
+│   └── internal/
+│       ├── auth/               # Login, JWT, middleware de autenticación
+│       ├── cajas/              # Cajas registradoras
+│       ├── clientes/           # Clientes
+│       ├── config/             # Carga de entorno y seed inicial (roles, admin, caja, pagos)
+│       ├── database/           # Conexión GORM y AutoMigrate
+│       ├── empleados/          # Empleados y roles
+│       ├── inventario/         # Categorías y productos (+ tests)
+│       ├── promociones/        # Promociones
+│       ├── validations/        # Validadores RUT, teléfono, contraseña
+│       └── ventas/             # Ventas y detalle
+├── frontend/                   # App SvelteKit (cliente, ssr = false)
+│   ├── src/routes/             # Páginas: login, dashboard (productos, clientes, ventas, ...)
+│   ├── src/lib/                # Cliente API (`api.ts`), stores y componentes
+│   ├── package.json
+│   └── Dockerfile              # Imagen node:24-alpine (dev)
+├── .github/workflows/
+│   ├── ci.yml                  # CI: backend (vet, tests, build) y frontend (check, lint, build)
+│   └── deploy-cd.yaml          # Deploy a producción en cada push a main
+├── docker-compose.yml          # Postgres + backend + frontend
+├── nginx.conf
+└── .env.example                # Plantilla de variables de entorno
+```
+
+Cada dominio del backend sigue la misma convención: `modelos.go`, `repositorio.go`,
+`controladores.go` y `routes.go`. Las rutas se agrupan bajo `/api` en `backend/main.go`.
+
+## Requisitos
+
+- **Docker** y **Docker Compose** (opción recomendada).
+- Para ejecución local sin Docker:
+  - Go **1.26.3** (versión definida en `backend/go.mod`).
+  - Node.js **22+** y npm.
+  - PostgreSQL **17** accesible en `localhost:5432`.
+- Archivo `.env` en la raíz, copiado desde `.env.example`.
+
+### Variables de entorno (`.env.example`)
+
+| Variable | Descripción | Ejemplo |
+| --- | --- | --- |
+| `DB_HOST` | Host de PostgreSQL | `localhost` |
+| `DB_USER` | Usuario de PostgreSQL | `postgres` |
+| `DB_PASSWORD` | Contraseña de PostgreSQL | `tu_password_seguro_aqui` |
+| `DB_NAME` | Nombre de la base de datos | `pos_db` |
+| `DB_PORT` | Puerto de PostgreSQL | `5432` |
+| `JWT_SECRET` | Clave para firmar los tokens JWT | cadena aleatoria de 64 caracteres |
+| `COOKIE_DOMAIN` | Dominio de la cookie de sesión | `146.83.198.35` (local: `localhost`) |
+| `FRONT_URL` | URL del frontend (CORS) | `http://146.83.198.35` |
+| `VITE_API_URL` | URL base de la API que usa el frontend | `http://146.83.198.35/api` |
+
+`backend/internal/config` falla al arrancar si falta alguna variable `DB_*` o `JWT_SECRET`.
+`COOKIE_DOMAIN` y `FRONT_URL` tienen valores por defecto (`localhost` y `http://localhost:5173`).
+
+**Nunca commitees `.env`**: contiene credenciales y secretos reales. Ya está en `.gitignore`;
+versiona solo cambios en `.env.example` con valores de ejemplo.
+
+## Levantar el proyecto con Docker Compose
+
+```bash
+cp .env.example .env   # completar credenciales locales
+docker compose up --build
+```
+
+Servicios:
+
+- PostgreSQL: `localhost:5432`
+- Backend (Air, hot-reload): `http://localhost:8080` — API bajo `/api`
+- Frontend (Vite): `http://localhost:5173`
+
+Al arrancar, el backend ejecuta `AutoMigrate` y siembra los datos iniciales:
+roles `Admin` y `Empleado`, usuario `admin` / `Admin123.`, caja `Caja Principal` y los medios
+de pago `Efectivo`, `Tarjeta` y `Fiado`.
+
+## Ejecución local (sin Docker)
+
+### Backend
+
+```bash
+cd backend
+go mod download
+go run .
+```
+
+`config.LoadConfig()` lee el `.env` del directorio de trabajo actual. Si ejecutas desde
+`backend/`, exporta las variables en tu shell o copia el `.env` a `backend/` (también ignorado
+por git). El servidor escucha en `:8080`.
+
+### Frontend
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+El frontend es cliente-only (`ssr = false`) y usa `VITE_API_URL` (por defecto
+`http://localhost:8080/api`) para llamar a la API con `credentials: 'include'`.
+
+## Comandos de backend
+
+```bash
+cd backend
+
+go fmt ./...                        # Formatear (obligatorio antes de abrir un PR)
+go vet ./...                        # Análisis estático
+go test ./...                       # Tests
+go test ./internal/inventario       # Solo un paquete
+go build ./...                      # Compilar
+go build -o backend .               # Generar binario
+```
+
+> **Nota:** los tests de `internal/inventario` (`repository_test.go`) se conectan a un Postgres
+> real con DSN fijo:
+> `host=localhost user=postgres password=admin123 dbname=pos_db port=5432 sslmode=disable`.
+> Por eso `go test ./...` necesita una base de datos PostgreSQL levantada en `localhost:5432`
+> con usuario `postgres`, contraseña `admin123` y base `pos_db`. El CI (`.github/workflows/ci.yml`)
+> levanta exactamente ese servicio (`postgres:17.10-alpine`) para ejecutar los tests.
+
+## Comandos de frontend
+
+```bash
+cd frontend
+
+npm ci                              # Instalar dependencias (lockfile)
+npm run dev                         # Servidor de desarrollo
+npm run check                       # Type-check (svelte-check)
+npm run lint                        # Prettier (--check) + ESLint
+npm run format                      # Auto-formatear con Prettier
+npm run build                       # Build de producción
+npm run preview                     # Previsualizar el build
+```
+
+Prettier está configurado con tabs, comillas simples, sin coma final y `printWidth: 100`.
+
+## Integración continua (CI)
+
+`.github/workflows/ci.yml` se ejecuta en cada `pull_request` y en cada `push` a `main`:
+
+- **backend**: PostgreSQL 17.10, Go según `backend/go.mod`, caché con `backend/go.sum`,
+  `gofmt -l` sin salida, `go vet ./...`, `go test ./...` y `go build ./...`.
+- **frontend**: Node 22, caché npm con `frontend/package-lock.json`, `npm ci`, `npm run check`,
+  `npm run lint` y `npm run build`.
+
+No usa `go mod tidy` para no modificar archivos en CI.
+
+## Deploy
+
+El deploy está en `.github/workflows/deploy-cd.yaml` y se dispara en cada `push` a `main`:
+
+1. Compila el backend en el servidor (por SSH), reemplaza el binario `gps-backend`, lo reinicia
+   con `nohup` y verifica `http://localhost:8080/health`; si falla, hace rollback al binario anterior.
+2. Compila el frontend (`npm ci && npm run build`), copia `frontend/build/` por `scp` y recarga Nginx.
+
+Requiere los secretos `SERVER_HOST`, `SERVER_USER`, `SERVER_SSH_KEY` y `SERVER_PORT` configurados
+en GitHub. El frontend no se despliega a través de Docker en producción; localmente se usa el flujo
+de Docker Compose.
