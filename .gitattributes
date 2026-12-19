@@ -1,0 +1,18 @@
+# Normaliza los finales de línea a LF en todos los archivos de texto.
+# Así Prettier (frontend) y gofmt (backend) producen el mismo resultado
+# en Windows y en Linux, tanto en local como en CI.
+* text=auto eol=lf
+
+# Archivos binarios: no se transforman finales de línea
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.eot binary
+*.pdf binary
+*.zip binary

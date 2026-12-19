@@ -179,7 +179,7 @@ func (ctrl *PromocionController) UpdatePromocionByIDController(c *gin.Context) {
 	if input.Descuento != nil {
 		datosActualizados["descuento"] = *input.Descuento
 	}
-	
+
 	datosActualizados["fecha_inicio"] = input.FechaInicio
 	datosActualizados["fecha_fin"] = input.FechaFin
 

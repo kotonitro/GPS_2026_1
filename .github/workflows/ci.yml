@@ -1,0 +1,97 @@
+name: Integración Continua (CI)
+
+on:
+  pull_request:
+  push:
+    branches: [ "main" ]
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend (formato, vet, tests y build)
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17.10-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: admin123
+          POSTGRES_DB: pos_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d pos_db"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - name: Checkout código
+        uses: actions/checkout@v4
+
+      - name: Configurar Go (versión desde go.mod)
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache: true
+          cache-dependency-path: backend/go.sum
+
+      - name: Descargar dependencias
+        run: go mod download
+
+      - name: Comprobar formato con gofmt
+        run: |
+          archivos=$(gofmt -l .)
+          if [ -n "$archivos" ]; then
+            echo "Archivos que no cumplen gofmt:"
+            echo "$archivos"
+            echo "Ejecuta 'go fmt ./...' en backend/ antes de subir los cambios."
+            exit 1
+          fi
+
+      - name: Análisis estático (go vet)
+        run: go vet ./...
+
+      - name: Ejecutar tests
+        run: go test ./...
+
+      - name: Compilar
+        run: go build ./...
+
+  frontend:
+    name: Frontend (check, lint y build)
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Checkout código
+        uses: actions/checkout@v4
+
+      - name: Configurar Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Type-check (svelte-check)
+        run: npm run check
+
+      - name: Lint (prettier + eslint)
+        run: npm run lint
+
+      - name: Build
+        run: npm run build
