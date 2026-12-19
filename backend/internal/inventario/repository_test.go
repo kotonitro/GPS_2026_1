@@ -1,6 +1,7 @@
 package inventario
 
 import (
+	"os"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -8,8 +9,17 @@ import (
 	"gorm.io/gorm"
 )
 
+const defaultTestDSN = "host=localhost user=postgres password=admin123 dbname=pos_db port=5432 sslmode=disable"
+
+func testDSN() string {
+	if dsn := os.Getenv("TEST_DATABASE_DSN"); dsn != "" {
+		return dsn
+	}
+	return defaultTestDSN
+}
+
 func setupTestDB(t *testing.T) *gorm.DB {
-	dsn := "host=localhost user=postgres password=admin123 dbname=pos_db port=5432 sslmode=disable"
+	dsn := testDSN()
 	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{})
 	if err != nil {
 		t.Fatalf("Fallo conexión a BD de pruebas: %v", err)
