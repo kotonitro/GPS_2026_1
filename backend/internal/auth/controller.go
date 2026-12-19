@@ -28,13 +28,15 @@ type AuthController struct {
 	db        *gorm.DB
 	jwtSecret string
 	domain    string
+	secure    bool
 }
 
-func NewAuthController(db *gorm.DB, secret string, domain string) *AuthController {
+func NewAuthController(db *gorm.DB, secret string, domain string, secure bool) *AuthController {
 	return &AuthController{
 		db:        db,
 		jwtSecret: secret,
 		domain:    domain,
+		secure:    secure,
 	}
 }
 
@@ -107,7 +109,7 @@ func (ctrl *AuthController) Login(c *gin.Context) {
 		int(24*time.Hour.Seconds()),
 		"/",
 		ctrl.domain,
-		false,
+		ctrl.secure,
 		true,
 	)
 
@@ -130,7 +132,7 @@ func (ctrl *AuthController) Logout(c *gin.Context) {
 		-1,
 		"/",
 		ctrl.domain,
-		false,
+		ctrl.secure,
 		true,
 	)
 
