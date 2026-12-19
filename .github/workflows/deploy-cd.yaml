@@ -1,20 +1,43 @@
 name: Continuous Deployment (Producción)
 
 on:
-  push:
-    branches: [ "main" ]
+  # Solo se despliega cuando el CI de main termina en verde.
+  workflow_run:
+    workflows: ["Integración Continua (CI)"]
+    types: [completed]
+    branches: [main]
+  # Permite relanzar el deploy manualmente (siempre que main esté sano).
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
 
 jobs:
   deploy-backend:
     name: Desplegar Backend en Servidor UBB
+    if: >-
+      ${{
+        github.event_name == 'workflow_dispatch' ||
+        (github.event.workflow_run.conclusion == 'success' &&
+         github.event.workflow_run.event == 'push' &&
+         github.event.workflow_run.head_branch == 'main' &&
+         github.event.workflow_run.head_repository.full_name == github.repository)
+      }}
     runs-on: ubuntu-latest
+    environment: production
 
     steps:
     - name: Checkout código
       uses: actions/checkout@v4
+      with:
+        ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
 
     - name: Desplegar Backend
-      uses: appleboy/ssh-action@master
+      uses: appleboy/ssh-action@v1.2.5
       with:
         host: ${{ secrets.SERVER_HOST }}
         username: ${{ secrets.SERVER_USER }}
@@ -58,12 +81,23 @@ jobs:
 
   deploy-frontend:
     name: Desplegar Frontend en Servidor UBB
-    runs-on: ubuntu-latest
     needs: deploy-backend
+    if: >-
+      ${{
+        github.event_name == 'workflow_dispatch' ||
+        (github.event.workflow_run.conclusion == 'success' &&
+         github.event.workflow_run.event == 'push' &&
+         github.event.workflow_run.head_branch == 'main' &&
+         github.event.workflow_run.head_repository.full_name == github.repository)
+      }}
+    runs-on: ubuntu-latest
+    environment: production
 
     steps:
     - name: Checkout código
       uses: actions/checkout@v4
+      with:
+        ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
 
     - name: Build Frontend
       uses: actions/setup-node@v4
@@ -77,7 +111,7 @@ jobs:
         npm run build
 
     - name: Copiar build al servidor
-      uses: appleboy/scp-action@master
+      uses: appleboy/scp-action@v1.0.0
       with:
         host: ${{ secrets.SERVER_HOST }}
         username: ${{ secrets.SERVER_USER }}
@@ -88,7 +122,7 @@ jobs:
         strip_components: 2
 
     - name: Reiniciar Nginx
-      uses: appleboy/ssh-action@master
+      uses: appleboy/ssh-action@v1.2.5
       with:
         host: ${{ secrets.SERVER_HOST }}
         username: ${{ secrets.SERVER_USER }}
