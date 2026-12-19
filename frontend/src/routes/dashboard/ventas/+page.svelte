@@ -1117,7 +1117,7 @@
 </script>
 
 <svelte:head>
-	<title>Ventas - GPSproject</title>
+	<title>Ventas - GoMarket</title>
 	<meta name="description" content="Registro y control de ventas" />
 </svelte:head>
 

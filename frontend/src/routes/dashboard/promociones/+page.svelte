@@ -292,7 +292,7 @@
 </script>
 
 <svelte:head>
-	<title>Promociones - GPSproject</title>
+	<title>Promociones - GoMarket</title>
 </svelte:head>
 
 <div class="mb-6 flex flex-wrap items-start justify-between gap-6">

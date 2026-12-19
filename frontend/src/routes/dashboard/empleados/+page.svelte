@@ -378,7 +378,7 @@
 </script>
 
 <svelte:head>
-	<title>Gestión de Empleados - MinimarketGo</title>
+	<title>Gestión de Empleados - GoMarket</title>
 </svelte:head>
 
 <div class="flex flex-col gap-6">
