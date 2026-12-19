@@ -192,7 +192,7 @@
 </script>
 
 <svelte:head>
-	<title>Gestión de Roles - MinimarketGo</title>
+	<title>Gestión de Roles - GoMarket</title>
 </svelte:head>
 
 <div class="flex flex-col gap-6">

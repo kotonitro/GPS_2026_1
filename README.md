@@ -1,6 +1,12 @@
-# GPS 2026-1 — POS / Minimarket
+<p align="center">
+  <img src="frontend/src/lib/assets/logo.svg" width="140" alt="Logo de GoMarket" />
+</p>
 
-Sistema de punto de venta (POS) para minimarket: gestiona ventas, cajas, productos e inventario,
+<h1 align="center">GoMarket</h1>
+
+<p align="center">Sistema de punto de venta (POS) para minimarket.</p>
+
+Gestiona ventas, cajas, productos e inventario,
 clientes, empleados, promociones, roles y medios de pago, con autenticación por JWT en cookie.
 
 ## Stack
