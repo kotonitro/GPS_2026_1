@@ -4,7 +4,7 @@
 
 import { build, files, prerendered, version } from '$service-worker';
 
-const CACHE_NAME = `gps-pwa-cache-${version}`;
+const CACHE_NAME = `gomarket-pwa-cache-${version}`;
 const ASSETS = [...build, ...files, ...prerendered];
 
 self.addEventListener('install', (event) => {

@@ -391,7 +391,7 @@
 </script>
 
 <svelte:head>
-	<title>Clientes - MinimarketGo</title>
+	<title>Clientes - GoMarket</title>
 	<meta name="description" content="Gestión de saldo de clientes (Fiados)" />
 </svelte:head>
 

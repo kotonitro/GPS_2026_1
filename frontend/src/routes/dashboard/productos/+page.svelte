@@ -443,7 +443,7 @@
 </script>
 
 <svelte:head>
-	<title>Productos - MinimarketGo</title>
+	<title>Productos - GoMarket</title>
 </svelte:head>
 
 <div class="h-full">
