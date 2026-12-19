@@ -43,13 +43,13 @@ func (ctrl *AuthController) AuthMiddleware() gin.HandlerFunc {
 				Where("empleados.id = ?", claims.ID).
 				First(&estado).Error; err != nil {
 
-				c.SetCookie("auth", "", -1, "/", ctrl.domain, false, true)
+				c.SetCookie("auth", "", -1, "/", ctrl.domain, ctrl.secure, true)
 				c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "Esta cuenta de empleado ya no existe en el sistema."})
 				return
 			}
 
 			if !estado.Activo {
-				c.SetCookie("auth", "", -1, "/", ctrl.domain, false, true)
+				c.SetCookie("auth", "", -1, "/", ctrl.domain, ctrl.secure, true)
 				c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "Esta cuenta de empleado está desactivada."})
 				return
 			}

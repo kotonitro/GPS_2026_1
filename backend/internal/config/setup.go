@@ -53,7 +53,7 @@ func (InitialMetodoPago) TableName() string {
 	return "metodo_pagos"
 }
 
-func InitialSetup(db *gorm.DB) {
+func InitialSetup(db *gorm.DB, cfg *AppConfig) {
 	var countRoles int64
 	db.Model(&InitialRol{}).Count(&countRoles)
 
@@ -87,24 +87,28 @@ func InitialSetup(db *gorm.DB) {
 		db.Model(&InitialAdmin{}).Where("rol_id = ?", rolAdmin.ID).Count(&countAdmins)
 
 		if countAdmins == 0 {
-			hashContrasena, err := bcrypt.GenerateFromPassword([]byte("Admin123."), bcrypt.DefaultCost)
-			if err != nil {
-				log.Fatal("Error al generar la contraseña del admin inicial.")
-			}
+			if cfg == nil || cfg.InitialAdminUser == "" || cfg.InitialAdminPassword == "" {
+				log.Println("Advertencia: no se creó administrador inicial. Define INITIAL_ADMIN_USER e INITIAL_ADMIN_PASSWORD y reinicia para crearlo.")
+			} else {
+				hashContrasena, err := bcrypt.GenerateFromPassword([]byte(cfg.InitialAdminPassword), bcrypt.DefaultCost)
+				if err != nil {
+					log.Fatal("Error al generar la contraseña del admin inicial.")
+				}
 
-			admin := InitialAdmin{
-				Rut:        "11111111-1",
-				Nombre:     "Admin A",
-				Usuario:    "admin",
-				Contrasena: string(hashContrasena),
-				RolID:      rolAdmin.ID,
-				Telefono:   "999999999",
-			}
+				admin := InitialAdmin{
+					Rut:        "11111111-1",
+					Nombre:     "Admin A",
+					Usuario:    cfg.InitialAdminUser,
+					Contrasena: string(hashContrasena),
+					RolID:      rolAdmin.ID,
+					Telefono:   "999999999",
+				}
 
-			if err := db.Create(&admin).Error; err != nil {
-				log.Fatal("Error al crear el admin inicial: ", err)
+				if err := db.Create(&admin).Error; err != nil {
+					log.Fatal("Error al crear el admin inicial: ", err)
+				}
+				log.Println("Administrador inicial creado con éxito.")
 			}
-			log.Println("Administrador inicial creado con éxito.")
 		}
 	}
 
