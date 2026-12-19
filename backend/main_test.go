@@ -13,8 +13,8 @@ func TestParseAllowedOrigins(t *testing.T) {
 	}{
 		{
 			nombre:    "un solo origen",
-			frontURLs: "http://146.83.198.35",
-			esperado:  []string{"http://146.83.198.35"},
+			frontURLs: "https://pos.ejemplo.cl",
+			esperado:  []string{"https://pos.ejemplo.cl"},
 		},
 		{
 			nombre:    "varios orígenes separados por coma",

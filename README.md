@@ -11,7 +11,7 @@ clientes, empleados, promociones, roles y medios de pago, con autenticación por
 | Frontend | SvelteKit 2 + Svelte 5 (runes), Vite 8, TypeScript, Tailwind CSS 4 |
 | Base de datos | PostgreSQL (`postgres:17.10-alpine`) |
 | Orquestación local | Docker Compose (Air para hot-reload del backend) |
-| CI/CD | GitHub Actions |
+| CI | GitHub Actions |
 
 ## Estructura del proyecto
 
@@ -39,10 +39,8 @@ clientes, empleados, promociones, roles y medios de pago, con autenticación por
 │   ├── package.json
 │   └── Dockerfile              # Imagen node:24-alpine (dev)
 ├── .github/workflows/
-│   ├── ci.yml                  # CI: backend (vet, tests, build) y frontend (check, lint, build)
-│   └── deploy-cd.yaml          # Deploy a producción en cada push a main
+│   └── ci.yml                  # CI: backend (vet, tests, build) y frontend (check, lint, build)
 ├── docker-compose.yml          # Postgres + backend + frontend
-├── nginx.conf
 └── .env.example                # Plantilla de variables de entorno
 ```
 
@@ -68,10 +66,10 @@ Cada dominio del backend sigue la misma convención: `modelos.go`, `repositorio.
 | `DB_NAME` | Nombre de la base de datos | `pos_db` |
 | `DB_PORT` | Puerto de PostgreSQL | `5432` |
 | `JWT_SECRET` | Clave para firmar los tokens JWT (mínimo 32 caracteres) | cadena aleatoria de 64 caracteres |
-| `COOKIE_DOMAIN` | Dominio de la cookie de sesión | `146.83.198.35` (local: `localhost`) |
+| `COOKIE_DOMAIN` | Dominio de la cookie de sesión | `localhost` |
 | `COOKIE_SECURE` | Envía la cookie solo por HTTPS (`true`/`false`) | `false` en local/HTTP, `true` con HTTPS |
-| `FRONT_URL` | URL del frontend (CORS; admite varios orígenes separados por coma) | `http://146.83.198.35` |
-| `VITE_API_URL` | URL base de la API que usa el frontend | `http://146.83.198.35/api` |
+| `FRONT_URL` | URL del frontend (CORS; admite varios orígenes separados por coma) | `http://localhost:5173` |
+| `VITE_API_URL` | URL base de la API que usa el frontend | `http://localhost:8080/api` |
 | `INITIAL_ADMIN_USER` | Usuario del admin inicial (solo si no existe ninguno) | vacío o usuario elegido |
 | `INITIAL_ADMIN_PASSWORD` | Contraseña del admin inicial (mínimo 8 caracteres) | vacío o contraseña segura |
 
@@ -201,7 +199,7 @@ Ciclo recomendado:
 1. Actualiza `main` y crea la rama: `git checkout main; git pull; git checkout -b fix/mi-fix`.
 2. Haz cambios acotados (un tema por rama/PR) con sus tests.
 3. Ejecuta los checks locales que apliquen (`gofmt`, `go vet`, `go test`, `npm run lint`, etc.).
-4. Abre el PR hacia `main` explicando qué cambia, cómo se verificó y riesgos/despliegue.
+4. Abre el PR hacia `main` explicando qué cambia, cómo se verificó y riesgos.
 5. Espera CI en verde, revisión y aprobación humana antes de mergear.
 6. Tras el merge, borra la rama local (`git branch -d <rama>`); la remota se elimina sola.
 
@@ -216,28 +214,8 @@ git branch -r                     # ramas remotas
 Las ramas mergeadas o de PRs cerradas se eliminan en local y remoto; las dependencias
 (Dependabot) se integran o cierran con su PR asociado, sin dejar ramas huérfanas.
 
-## Deploy
+## Despliegue
 
-El deploy está en `.github/workflows/deploy-cd.yaml` y **solo se ejecuta después de que el CI
-termine en verde en `main`** (o manualmente con `workflow_dispatch`):
-
-- Se dispara con `workflow_run` sobre la conclusión `success` de `Integración Continua (CI)`
-  para `push` en `main`, y solo si el repositorio y la rama coinciden.
-- Hace checkout del commit exacto que pasó CI (`head_sha`), no de un `main` más nuevo.
-- Usa el entorno `production` (permite configurar revisores obligatorios en GitHub) y
-  `concurrency: deploy-production` para evitar dos deploys simultáneos.
-- Las actions están fijadas a versión: `appleboy/ssh-action@v1.2.5` y
-  `appleboy/scp-action@v1.0.0`.
-
-Pasos del deploy:
-
-1. Compila el backend en el servidor (por SSH), reemplaza el binario `gps-backend`, lo reinicia
-   con `nohup` y verifica `http://localhost:8080/health`; si falla, hace rollback al binario anterior.
-2. Compila el frontend (`npm ci && npm run build`), copia `frontend/build/` por `scp` y recarga Nginx.
-
-Requiere los secretos `SERVER_HOST`, `SERVER_USER`, `SERVER_SSH_KEY` y `SERVER_PORT` configurados
-en GitHub. El frontend no se despliega a través de Docker en producción; localmente se usa el flujo
-de Docker Compose.
-
-> **Importante:** mergear un PR a `main` dispara CI y, si pasa, el deploy a producción. Antes de
-> mergear cambios de entorno o autenticación, revisa el `.env` del servidor.
+Este repositorio solo ejecuta CI (`.github/workflows/ci.yml`); no incluye workflow de deploy ni
+credenciales de servidores. Cualquier despliegue a producción debe configurarse fuera de este
+repositorio con su propia infraestructura y secretos.
