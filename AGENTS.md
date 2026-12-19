@@ -5,7 +5,7 @@ Compact, high-signal guidance for working in this repo.
 ## Stack & Layout
 
 - Monorepo: `backend/` (Go 1.26.3, Gin, GORM, PostgreSQL) and `frontend/` (SvelteKit 2, Svelte 5 runes, Vite 8, Tailwind CSS 4).
-- Root `.env` is committed and loaded by the backend via `godotenv`.
+- `.env.example` is versioned (`.env` is ignored by git); environment variables are loaded by the backend via `godotenv` in local runs.
 - Backend entrypoint: `backend/main.go`. API routes are grouped under `/api`.
 - Frontend is client-only: `frontend/src/routes/+layout.ts` sets `ssr = false`.
 
@@ -48,10 +48,11 @@ go test ./internal/inventario
 - `backend/internal/database/database.go` runs GORM `AutoMigrate` on startup.
 - `backend/internal/config/setup.go` seeds initial data if tables are empty:
   - Roles: `Admin`, `Empleado`
-  - Default admin user: `admin` / `Admin123.`
-  - Default cash register: `Caja Principal`
+  - Cash register: `Caja Principal`
   - Payment methods: `Efectivo`, `Tarjeta`, `Fiado`
-- `config.LoadConfig()` fails fatally if any `DB_*` variable or `JWT_SECRET` is missing.
+  - Initial admin: only created when `INITIAL_ADMIN_USER` and `INITIAL_ADMIN_PASSWORD` (min 8 chars) are set, both or neither, and no admin exists yet. There are no default credentials; if the variables are absent, the backend starts with a warning.
+- `config.LoadConfig()` fails fatally if any `DB_*` variable or `JWT_SECRET` is missing, `JWT_SECRET` is shorter than 32 characters, `COOKIE_SECURE` is not a boolean, or only one of `INITIAL_ADMIN_USER` / `INITIAL_ADMIN_PASSWORD` is set.
+- Auth cookies use `Secure` according to `COOKIE_SECURE` (default `false`; enable it only when the site is served over HTTPS).
 
 ### Package Conventions
 
@@ -106,9 +107,9 @@ npm run format
 
 ## Deployment
 
-- `.github/workflows/deploy-cd.yaml` deploys on every push to `main`.
-- It SSHs into the production server, pulls `main`, builds `gps-backend` in `~/GPS_2026_1/backend`, kills the previous process, and restarts it with `nohup`.
-- Only the backend Go binary is deployed via CD; the frontend is served through the Docker/compose dev flow locally.
+- `.github/workflows/deploy-cd.yaml` runs after `Integración Continua (CI)` succeeds on a push to `main` (`workflow_run`), or manually via `workflow_dispatch`; it checks out the CI-tested `head_sha`.
+- It SSHs into the production server, builds `gps-backend` in `~/GPS_2026_1/backend`, restarts it with `nohup`, checks `http://localhost:8080/health` and rolls back to the previous binary if the check fails.
+- It also builds the frontend (`npm ci && npm run build`), copies `frontend/build/` via `scp` and reloads Nginx. Requires `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY` and `DEPLOY_PORT` secrets and the `production` environment.
 
 ## PR Checklist (from `.github/pull_request_template.md`)
 
