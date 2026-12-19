@@ -107,9 +107,7 @@ npm run format
 
 ## Deployment
 
-- `.github/workflows/deploy-cd.yaml` runs after `Integración Continua (CI)` succeeds on a push to `main` (`workflow_run`), or manually via `workflow_dispatch`; it checks out the CI-tested `head_sha`.
-- It SSHs into the production server, builds `gps-backend` in `~/GPS_2026_1/backend`, restarts it with `nohup`, checks `http://localhost:8080/health` and rolls back to the previous binary if the check fails.
-- It also builds the frontend (`npm ci && npm run build`), copies `frontend/build/` via `scp` and reloads Nginx. Requires `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY` and `DEPLOY_PORT` secrets and the `production` environment.
+- This repository has no deploy workflow or server credentials. CI (`.github/workflows/ci.yml`) runs on every PR and on pushes to `main`; deployment is out of scope for this repository.
 
 ## PR Checklist (from `.github/pull_request_template.md`)
 
