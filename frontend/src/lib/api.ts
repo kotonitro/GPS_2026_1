@@ -9,6 +9,16 @@ export interface Empleado {
 	es_admin: boolean;
 }
 
+export interface EmpleadoPayload {
+	rut?: string;
+	nombre?: string;
+	usuario?: string;
+	contrasena?: string;
+	telefono?: string;
+	id_rol?: string;
+	activo?: boolean;
+}
+
 export interface Categoria {
 	id_categoria: string;
 	nombre_categoria: string;
@@ -82,7 +92,16 @@ export async function apiFetch(endpoint: string, options: RequestInit = {}) {
 		throw errorObj;
 	}
 
-	return response.json();
+	if (response.status === 204) {
+		return undefined;
+	}
+
+	const texto = await response.text();
+	if (!texto) {
+		return undefined;
+	}
+
+	return JSON.parse(texto);
 }
 
 export async function login(usuario: string, contrasena: string): Promise<Empleado> {
@@ -166,11 +185,7 @@ export const apiVentas = {
 		vuelto: number;
 		monto_total: number;
 		monto_descuento: number;
-		detalles: Array<{
-			id_producto: string;
-			cantidad: number;
-			monto_final: number;
-		}>;
+		detalles: Array<{ id_producto: string; cantidad: number; monto_final: number }>;
 	}) =>
 		apiFetch('/ventas', {
 			method: 'POST',
@@ -218,12 +233,12 @@ export const apiProductos = {
 export const apiEmpleados = {
 	getAll: () => apiFetch('/empleados'),
 	getById: (id: string) => apiFetch(`/empleados/${id}`),
-	create: (data: Partial<Producto>) =>
+	create: (data: EmpleadoPayload) =>
 		apiFetch('/empleados', {
 			method: 'POST',
 			body: JSON.stringify(data)
 		}),
-	update: (id: string, data: Partial<Producto>) =>
+	update: (id: string, data: EmpleadoPayload) =>
 		apiFetch(`/empleados/${id}`, {
 			method: 'PATCH',
 			body: JSON.stringify(data)
