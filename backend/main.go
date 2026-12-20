@@ -1,6 +1,7 @@
 package main
 
 import (
+	"net/http"
 	"strings"
 
 	"backend/internal/auth"
@@ -38,6 +39,11 @@ func parseAllowedOrigins(frontURLs string) []string {
 	return origins
 }
 
+// healthHandler responde el healthcheck de Docker y del proxy, sin exigir sesión.
+func healthHandler(c *gin.Context) {
+	c.JSON(http.StatusOK, gin.H{"status": "ok"})
+}
+
 func main() {
 
 	cfg := config.LoadConfig()
@@ -50,6 +56,9 @@ func main() {
 	validations.ValidationsConfig()
 
 	r := gin.Default()
+
+	// Healthcheck para Docker y el proxy (Nginx/Caddy); no requiere sesión.
+	r.GET("/health", healthHandler)
 
 	corsCfg := cors.DefaultConfig()
 	// Orígenes permitidos desde FRONT_URL (admite varios separados por coma).
