@@ -9,6 +9,7 @@
 		apiCajas,
 		apiEmpleados
 	} from '$lib/api';
+	import { formatCLP } from '$lib/money';
 
 	let ventasHoy = $state(0);
 	let clientesAtendidos = $state(0);
@@ -47,7 +48,7 @@
 		if (promo.tipo === 'NXM') return `${promo.lleva}x${promo.paga} en ${nombreProd}`;
 		if (promo.tipo === 'porcentaje') return `${promo.descuento}% en ${nombreProd}`;
 		if (promo.tipo === 'COMBO') return `Combo Especial`;
-		return `$${promo.descuento} dcto. en ${nombreProd}`;
+		return `${formatCLP(promo.descuento)} dcto. en ${nombreProd}`;
 	}
 
 	function calcularDestaque(promo: any, producto: any) {
@@ -56,12 +57,12 @@
 		} else if (promo.tipo === 'porcentaje') {
 			return `${promo.descuento}%`;
 		} else if (promo.tipo === 'COMBO') {
-			return `$${promo.descuento}`;
+			return formatCLP(promo.descuento);
 		} else {
 			if (producto && producto.precio > 0) {
 				return Math.round((promo.descuento / producto.precio) * 100) + '%';
 			}
-			return `$${promo.descuento}`;
+			return formatCLP(promo.descuento);
 		}
 	}
 
@@ -182,14 +183,6 @@
 		}
 	});
 
-	function formatCurrency(amount: number) {
-		return new Intl.NumberFormat('es-CL', {
-			style: 'currency',
-			currency: 'CLP',
-			maximumFractionDigits: 0
-		}).format(amount);
-	}
-
 	function formatDate(date: Date | string) {
 		const d = new Date(date);
 		const day = String(d.getDate()).padStart(2, '0');
@@ -214,7 +207,7 @@
 				<ShoppingCart size={20} />
 			</div>
 		</div>
-		<h3 class="text-3xl font-bold text-text-primary">{formatCurrency(ventasHoy)}</h3>
+		<h3 class="text-3xl font-bold text-text-primary">{formatCLP(ventasHoy)}</h3>
 		<p class="mt-1 text-xs font-bold uppercase tracking-wider text-text-secondary">Ventas Hoy</p>
 	</div>
 
@@ -247,7 +240,7 @@
 				>{clientesDeudores} clientes</span
 			>
 		</div>
-		<h3 class="text-3xl font-bold text-text-primary">{formatCurrency(fiadosPendientes)}</h3>
+		<h3 class="text-3xl font-bold text-text-primary">{formatCLP(fiadosPendientes)}</h3>
 		<p class="mt-1 text-xs font-bold uppercase tracking-wider text-text-secondary">
 			Fiados Pendientes
 		</p>
@@ -296,7 +289,7 @@
 						<p class="text-sm text-text-secondary">{venta.caja} • {venta.desc}</p>
 					</div>
 					<div class="text-right">
-						<h4 class="font-bold text-text-primary">{formatCurrency(venta.monto)}</h4>
+						<h4 class="font-bold text-text-primary">{formatCLP(venta.monto)}</h4>
 						<p
 							class="text-xs font-bold {venta.estado === 'Fiado'
 								? 'text-danger-color'

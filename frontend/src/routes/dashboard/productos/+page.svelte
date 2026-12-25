@@ -17,6 +17,8 @@
 		Camera
 	} from '@lucide/svelte';
 	import Scanner from '$lib/components/Scanner.svelte';
+	import MoneyInput from '$lib/components/MoneyInput.svelte';
+	import { formatCLP } from '$lib/money';
 
 	let productos = $state<Producto[]>([]);
 	let categorias = $state<Categoria[]>([]);
@@ -145,14 +147,6 @@
 		} finally {
 			loading = false;
 		}
-	}
-
-	function formatCurrency(amount: number) {
-		return new Intl.NumberFormat('es-CL', {
-			style: 'currency',
-			currency: 'CLP',
-			maximumFractionDigits: 0
-		}).format(amount);
 	}
 
 	function getEstadoBadge(producto: Producto) {
@@ -597,7 +591,7 @@
 								</span>
 							</td>
 							<td class="px-6 py-4 font-bold text-text-primary">
-								{formatCurrency(producto.precio)}
+								{formatCLP(producto.precio)}
 							</td>
 							<td class="px-6 py-4 font-semibold text-text-primary">
 								{producto.stock}
@@ -755,15 +749,12 @@
 						<label class="text-sm font-semibold text-text-primary" for="formPrecio"
 							>Precio (CLP) *</label
 						>
-						<input
-							type="number"
-							min="0"
+						<MoneyInput
 							id="formPrecio"
-							class="[appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none rounded-xl border border-border-color bg-bg-primary px-4 py-2.5 text-sm text-text-primary focus:border-primario focus:outline-none focus:ring-1 focus:ring-primario disabled:opacity-50"
+							class="rounded-xl border border-border-color bg-bg-primary px-4 py-2.5 text-sm text-text-primary focus:border-primario focus:outline-none focus:ring-1 focus:ring-primario disabled:opacity-50"
 							bind:value={formPrecio}
 							disabled={submitLoading}
 							required
-							onfocus={(e) => e.currentTarget.select()}
 						/>
 						{#if errPrecio}<span class="mt-1 text-xs font-medium text-danger-color"
 								>{errPrecio}</span

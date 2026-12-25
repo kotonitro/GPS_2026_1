@@ -42,6 +42,8 @@
 		ArrowUpDown
 	} from '@lucide/svelte';
 	import Scanner from '$lib/components/Scanner.svelte';
+	import MoneyInput from '$lib/components/MoneyInput.svelte';
+	import { formatCLP } from '$lib/money';
 
 	interface Producto {
 		id_producto: string;
@@ -876,14 +878,6 @@
 		}
 	}
 
-	function formatCurrency(amount: number) {
-		return new Intl.NumberFormat('es-CL', {
-			style: 'currency',
-			currency: 'CLP',
-			maximumFractionDigits: 0
-		}).format(amount);
-	}
-
 	function processBarcodeScan(code: string) {
 		const product = productos.find((p) => p.codigo_barras === code);
 		if (product) {
@@ -1046,7 +1040,7 @@
 					fiado_actual: nuevoFiado
 				} as any);
 				toast.show(
-					`Fiado registrado por ${formatCurrency(total)} para ${selectedClientData.nombre}`,
+					`Fiado registrado por ${formatCLP(total)} para ${selectedClientData.nombre}`,
 					'success'
 				);
 			}
@@ -1172,8 +1166,7 @@
 				<span
 					>Turno abierto: <strong class="text-text-primary">{activeCajaName}</strong> · Saldo
 					esperado:
-					<strong class="text-text-primary">{formatCurrency(turnoActivo.saldo_esperado)}</strong
-					></span
+					<strong class="text-text-primary">{formatCLP(turnoActivo.saldo_esperado)}</strong></span
 				>
 			</div>
 			<button
@@ -1268,7 +1261,7 @@
 						</div>
 						<div class="text-right">
 							<span class="text-base font-black text-primario"
-								>{formatCurrency(lastScannedProduct.precio)}</span
+								>{formatCLP(lastScannedProduct.precio)}</span
 							>
 							<p class="text-[10px] text-text-muted mt-0.5">
 								Stock restante: {lastScannedProduct.stock}
@@ -1341,7 +1334,7 @@
 											{item.producto.nombre}
 										</p>
 										<p class="text-xs text-primario font-bold">
-											{formatCurrency(item.producto.precio)} c/u
+											{formatCLP(item.producto.precio)} c/u
 										</p>
 									</div>
 
@@ -1370,10 +1363,10 @@
 										<div class="flex flex-col min-w-[80px]">
 											{#if discount > 0}
 												<span class="text-xs text-text-muted line-through">
-													{formatCurrency(item.producto.precio * item.cantidad)}
+													{formatCLP(item.producto.precio * item.cantidad)}
 												</span>
 												<span class="text-sm font-bold text-danger-color">
-													{formatCurrency(item.producto.precio * item.cantidad - discount)}
+													{formatCLP(item.producto.precio * item.cantidad - discount)}
 												</span>
 												{#if promo}
 													<span class="text-[9px] text-accent font-bold">
@@ -1386,7 +1379,7 @@
 												{/if}
 											{:else}
 												<span class="text-sm font-bold text-text-primary">
-													{formatCurrency(item.producto.precio * item.cantidad)}
+													{formatCLP(item.producto.precio * item.cantidad)}
 												</span>
 											{/if}
 										</div>
@@ -1469,14 +1462,12 @@
 									>
 									<div class="relative flex items-center">
 										<span class="absolute left-3 text-sm text-text-muted font-bold">$</span>
-										<input
+										<MoneyInput
 											id="cashReceived"
-											type="number"
-											min="0"
 											placeholder="0"
 											bind:value={cashReceived}
 											disabled={cart.length === 0}
-											class="[appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none w-full rounded-lg border border-border-color bg-bg-card py-2 pl-7 pr-3 text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent disabled:opacity-50 disabled:cursor-not-allowed"
+											class="w-full rounded-lg border border-border-color bg-bg-card py-2 pl-7 pr-3 text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent disabled:opacity-50 disabled:cursor-not-allowed"
 											required
 										/>
 									</div>
@@ -1485,7 +1476,7 @@
 									<span class="text-xs font-bold uppercase tracking-wider text-text-muted"
 										>Vuelto:</span
 									>
-									<span class="text-lg font-black text-exito mt-1">{formatCurrency(change)}</span>
+									<span class="text-lg font-black text-exito mt-1">{formatCLP(change)}</span>
 								</div>
 							</div>
 						{:else if selectedMetodoId === 'fiado'}
@@ -1506,7 +1497,7 @@
 										<option value="" disabled>-- Selecciona un cliente --</option>
 										{#each clientes as cli}
 											<option value={cli.id_cliente}
-												>{cli.nombre} (Deuda: {formatCurrency(cli.fiado_actual)})</option
+												>{cli.nombre} (Deuda: {formatCLP(cli.fiado_actual)})</option
 											>
 										{/each}
 									</select>
@@ -1537,21 +1528,17 @@
 									>
 										<div class="flex justify-between">
 											<span>Fiado Actual:</span>
-											<span class="font-bold"
-												>{formatCurrency(selectedClientData.fiado_actual)}</span
-											>
+											<span class="font-bold">{formatCLP(selectedClientData.fiado_actual)}</span>
 										</div>
 										<div class="flex justify-between">
 											<span>Cupo Máximo:</span>
-											<span class="font-bold"
-												>{formatCurrency(selectedClientData.fiado_maximo)}</span
-											>
+											<span class="font-bold">{formatCLP(selectedClientData.fiado_maximo)}</span>
 										</div>
 										<div
 											class="flex justify-between border-t border-dashed pt-1 mt-1 font-semibold"
 										>
 											<span>Nueva Deuda:</span>
-											<span>{formatCurrency(selectedClientData.fiado_actual + total)}</span>
+											<span>{formatCLP(selectedClientData.fiado_actual + total)}</span>
 										</div>
 										{#if isFiadoLimitExceeded}
 											<p class="font-bold text-[10px] uppercase mt-1">
@@ -1572,19 +1559,19 @@
 						<div class="border-t border-border-color pt-4 flex flex-col gap-1">
 							<div class="flex justify-between text-xs text-text-secondary">
 								<span>Subtotal:</span>
-								<span>{formatCurrency(subtotal)}</span>
+								<span>{formatCLP(subtotal)}</span>
 							</div>
 							{#if discountAmount > 0}
 								<div class="flex justify-between text-xs text-danger-color">
 									<span>Descuento por Promoción:</span>
-									<span>-{formatCurrency(discountAmount)}</span>
+									<span>-{formatCLP(discountAmount)}</span>
 								</div>
 							{/if}
 							<div
 								class="flex justify-between items-center text-text-primary border-t border-dashed border-border-color pt-2 mt-1"
 							>
 								<span class="font-black text-sm">TOTAL:</span>
-								<span class="font-black text-2xl text-primario">{formatCurrency(total)}</span>
+								<span class="font-black text-2xl text-primario">{formatCLP(total)}</span>
 							</div>
 						</div>
 					</div>
@@ -1602,7 +1589,7 @@
 							{#if submitting}
 								Procesando Venta...
 							{:else}
-								Confirmar Venta ({formatCurrency(total)})
+								Confirmar Venta ({formatCLP(total)})
 							{/if}
 						</button>
 					</footer>
@@ -1620,7 +1607,7 @@
 				<span class="mb-1 text-sm font-bold uppercase tracking-wider text-text-muted"
 					>Total Recaudado Hoy</span
 				>
-				<h3 class="text-2xl font-black text-text-primary">{formatCurrency(totalVendidoHoy)}</h3>
+				<h3 class="text-2xl font-black text-text-primary">{formatCLP(totalVendidoHoy)}</h3>
 			</div>
 			<div
 				class="flex flex-col justify-center rounded-xl border border-border-color bg-bg-card p-5 shadow-sm"
@@ -1741,12 +1728,10 @@
 									</span>
 								</td>
 								<td class="border-b border-border-color p-4 text-sm text-danger-color">
-									{sale.monto_descuento > 0
-										? `-${formatCurrency(sale.monto_descuento)}`
-										: 'Ninguno'}
+									{sale.monto_descuento > 0 ? `-${formatCLP(sale.monto_descuento)}` : 'Ninguno'}
 								</td>
 								<td class="border-b border-border-color p-4 text-sm font-bold text-text-primary">
-									{formatCurrency(sale.monto_total)}
+									{formatCLP(sale.monto_total)}
 								</td>
 								<td class="border-b border-border-color p-4 text-right">
 									<button
@@ -1880,7 +1865,7 @@
 										<td
 											class="p-3 border-b border-border-color text-right font-semibold text-text-primary"
 										>
-											{formatCurrency(det.monto_final)}
+											{formatCLP(det.monto_final)}
 										</td>
 									</tr>
 								{/each}
@@ -1900,22 +1885,22 @@
 					{#if selectedSale.monto_descuento > 0}
 						<div class="flex justify-between text-text-secondary">
 							<span>Descuento Aplicado:</span>
-							<span class="text-danger-color">-{formatCurrency(selectedSale.monto_descuento)}</span>
+							<span class="text-danger-color">-{formatCLP(selectedSale.monto_descuento)}</span>
 						</div>
 					{/if}
 					{#if selectedSale.pago > 0}
 						<div class="flex justify-between text-text-secondary">
 							<span>Pago recibido:</span>
-							<span>{formatCurrency(selectedSale.pago)}</span>
+							<span>{formatCLP(selectedSale.pago)}</span>
 						</div>
 						<div class="flex justify-between text-text-secondary">
 							<span>Vuelto entregado:</span>
-							<span>{formatCurrency(selectedSale.vuelto)}</span>
+							<span>{formatCLP(selectedSale.vuelto)}</span>
 						</div>
 					{/if}
 					<div class="flex justify-between text-base font-black border-t border-dashed pt-2 mt-2">
 						<span class="text-text-primary">Monto Total de Venta:</span>
-						<span class="text-primario">{formatCurrency(selectedSale.monto_total)}</span>
+						<span class="text-primario">{formatCLP(selectedSale.monto_total)}</span>
 					</div>
 				</div>
 			</div>
@@ -2014,13 +1999,11 @@
 					>
 					<div class="relative flex items-center">
 						<span class="absolute left-3 font-bold text-text-muted text-sm">$</span>
-						<input
+						<MoneyInput
 							id="saldoInicial"
-							type="number"
-							min="0"
 							placeholder="0"
 							bind:value={aperturaSaldoInicial}
-							class="w-full rounded-lg border border-border-color bg-bg-card py-2.5 pl-7 pr-3 text-sm text-text-primary focus:border-primario focus:outline-none focus:ring-1 focus:ring-primario [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+							class="w-full rounded-lg border border-border-color bg-bg-card py-2.5 pl-7 pr-3 text-sm text-text-primary focus:border-primario focus:outline-none focus:ring-1 focus:ring-primario"
 							required
 						/>
 					</div>
@@ -2071,7 +2054,7 @@
 							Saldo Inicial
 						</p>
 						<p class="text-lg font-black text-text-primary mt-1">
-							{formatCurrency(turnoActivo.saldo_inicial)}
+							{formatCLP(turnoActivo.saldo_inicial)}
 						</p>
 					</div>
 					<div class="rounded-lg border border-border-color bg-text-primary/[0.015] p-4">
@@ -2079,7 +2062,7 @@
 							Saldo Esperado
 						</p>
 						<p class="text-lg font-black text-primario mt-1">
-							{formatCurrency(turnoActivo.saldo_esperado)}
+							{formatCLP(turnoActivo.saldo_esperado)}
 						</p>
 					</div>
 				</div>
@@ -2092,13 +2075,11 @@
 					>
 					<div class="relative flex items-center">
 						<span class="absolute left-3 text-sm text-text-muted font-bold">$</span>
-						<input
+						<MoneyInput
 							id="saldoReal"
-							type="number"
-							min="0"
 							placeholder="0"
 							bind:value={cierreSaldoReal}
-							class="[appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none w-full rounded-lg border border-border-color bg-bg-card py-2.5 pl-7 pr-3 text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-primario focus:border-primario"
+							class="w-full rounded-lg border border-border-color bg-bg-card py-2.5 pl-7 pr-3 text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-primario focus:border-primario"
 							required
 						/>
 					</div>
@@ -2135,7 +2116,7 @@
 							: 'border-danger-color/20 bg-danger-bg text-danger-color'}"
 				>
 					<p class="text-[10px] font-bold uppercase tracking-wider">Diferencia</p>
-					<p class="text-xl font-black mt-1">{formatCurrency(cierreDiferencia)}</p>
+					<p class="text-xl font-black mt-1">{formatCLP(cierreDiferencia)}</p>
 				</div>
 
 				<footer class="flex justify-end gap-3">
@@ -2378,8 +2359,8 @@
 										>{getProductDetailName(det.id_producto, det)}</span
 									>
 									<span class="w-10 text-center">{det.cantidad}</span>
-									<span class="w-16 text-right">{formatCurrency(unitPrice)}</span>
-									<span class="w-16 text-right">{formatCurrency(det.monto_final)}</span>
+									<span class="w-16 text-right">{formatCLP(unitPrice)}</span>
+									<span class="w-16 text-right">{formatCLP(det.monto_final)}</span>
 								</div>
 							{/each}
 						{/if}
@@ -2394,7 +2375,7 @@
 						<div class="flex justify-between">
 							<span>SUBTOTAL:</span>
 							<span
-								>{formatCurrency(
+								>{formatCLP(
 									recentlyCompletedSale.monto_total + recentlyCompletedSale.monto_descuento
 								)}</span
 							>
@@ -2403,19 +2384,19 @@
 						{#if recentlyCompletedSale.monto_descuento > 0}
 							<div class="flex justify-between text-neutral-600">
 								<span>TOTAL DESCUENTOS:</span>
-								<span>-{formatCurrency(recentlyCompletedSale.monto_descuento)}</span>
+								<span>-{formatCLP(recentlyCompletedSale.monto_descuento)}</span>
 							</div>
 						{/if}
 
 						<!-- Desglose de neto e IVA (19% IVA incluido en los precios) -->
 						<div class="flex justify-between text-neutral-600 font-normal">
 							<span>MONTO NETO:</span>
-							<span>{formatCurrency(Math.round(recentlyCompletedSale.monto_total / 1.19))}</span>
+							<span>{formatCLP(Math.round(recentlyCompletedSale.monto_total / 1.19))}</span>
 						</div>
 						<div class="flex justify-between text-neutral-600 font-normal">
 							<span>IVA (19%):</span>
 							<span
-								>{formatCurrency(
+								>{formatCLP(
 									recentlyCompletedSale.monto_total -
 										Math.round(recentlyCompletedSale.monto_total / 1.19)
 								)}</span
@@ -2426,7 +2407,7 @@
 							class="flex justify-between text-xs font-black pt-1 border-t border-dotted border-neutral-300"
 						>
 							<span>TOTAL A PAGAR:</span>
-							<span>{formatCurrency(recentlyCompletedSale.monto_total)}</span>
+							<span>{formatCLP(recentlyCompletedSale.monto_total)}</span>
 						</div>
 					</div>
 
@@ -2441,8 +2422,8 @@
 
 						{#if recentlyCompletedSale.id_metodo === '11111111-1111-1111-1111-111111111111'}
 							<!-- Datos de pago en efectivo y vuelto -->
-							<p class="m-0">Monto Pagado: {formatCurrency(recentlyCompletedSale.pago)}</p>
-							<p class="m-0 font-bold">Vuelto: {formatCurrency(recentlyCompletedSale.vuelto)}</p>
+							<p class="m-0">Monto Pagado: {formatCLP(recentlyCompletedSale.pago)}</p>
+							<p class="m-0 font-bold">Vuelto: {formatCLP(recentlyCompletedSale.vuelto)}</p>
 						{:else if recentlyCompletedSale.id_metodo === '33333333-3333-3333-3333-333333333333'}
 							<!-- Datos de deuda fiada -->
 							{#if recentlyCompletedSale.fiado}

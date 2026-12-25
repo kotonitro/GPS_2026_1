@@ -4,6 +4,8 @@
 	import { toast } from '$lib/toastStore.svelte';
 	import { onMount } from 'svelte';
 	import { Edit2, Trash2, X, Coins } from '@lucide/svelte';
+	import MoneyInput from '$lib/components/MoneyInput.svelte';
+	import { formatCLP } from '$lib/money';
 
 	interface Cliente {
 		id_cliente: string;
@@ -102,14 +104,6 @@
 		} finally {
 			loading = false;
 		}
-	}
-
-	function formatCurrency(amount: number) {
-		return new Intl.NumberFormat('es-CL', {
-			style: 'currency',
-			currency: 'CLP',
-			maximumFractionDigits: 0
-		}).format(amount);
 	}
 
 	function getInitials(name: string) {
@@ -256,7 +250,7 @@
 		}
 
 		if (abonoMonto > selectedAbonoCliente.fiado_actual) {
-			abonoError = `El abono no puede superar la deuda actual de ${formatCurrency(selectedAbonoCliente.fiado_actual)}`;
+			abonoError = `El abono no puede superar la deuda actual de ${formatCLP(selectedAbonoCliente.fiado_actual)}`;
 			return;
 		}
 
@@ -269,7 +263,7 @@
 				body: JSON.stringify({ monto: Number(abonoMonto) })
 			});
 
-			toast.show(`Abono de ${formatCurrency(Number(abonoMonto))} registrado con éxito.`, 'success');
+			toast.show(`Abono de ${formatCLP(Number(abonoMonto))} registrado con éxito.`, 'success');
 			showAbonoModal = false;
 			await loadClientes();
 		} catch (err: any) {
@@ -556,10 +550,9 @@
 							<div class="flex flex-col gap-1.5 w-full max-w-[200px]">
 								<div class="flex justify-between text-xs">
 									<span class="font-medium text-text-primary"
-										>{formatCurrency(client.fiado_actual || 0)}</span
+										>{formatCLP(client.fiado_actual || 0)}</span
 									>
-									<span class="text-text-muted">{formatCurrency(client.fiado_maximo || 20000)}</span
-									>
+									<span class="text-text-muted">{formatCLP(client.fiado_maximo || 20000)}</span>
 								</div>
 								<div class="h-1.5 w-full overflow-hidden rounded-full bg-border-color">
 									<div class="h-full rounded-full {colorClase}" style="width: {porcentaje}%;"></div>
@@ -700,12 +693,9 @@
 						>
 						<div class="relative flex items-center">
 							<span class="absolute left-4 text-text-muted font-medium">$</span>
-							<input
-								type="number"
-								min="0"
-								step="1"
+							<MoneyInput
 								id="formFiadoActual"
-								class="w-full rounded-xl border border-border-color bg-bg-primary px-4 py-2.5 pl-8 text-sm text-text-primary focus:border-primario focus:outline-none focus:ring-1 focus:ring-primario disabled:opacity-50 disabled:cursor-not-allowed [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+								class="w-full rounded-xl border border-border-color bg-bg-primary px-4 py-2.5 pl-8 text-sm text-text-primary focus:border-primario focus:outline-none focus:ring-1 focus:ring-primario disabled:opacity-50 disabled:cursor-not-allowed"
 								bind:value={formFiadoActual}
 								disabled={submitLoading || !editingCliente}
 								required
@@ -814,13 +804,13 @@
 						<div class="flex justify-between">
 							<span>Deuda Pendiente:</span>
 							<span class="font-bold text-danger-color"
-								>{formatCurrency(selectedAbonoCliente.fiado_actual)}</span
+								>{formatCLP(selectedAbonoCliente.fiado_actual)}</span
 							>
 						</div>
 						<div class="flex justify-between">
 							<span>Cupo Disponible:</span>
 							<span class="font-bold text-exito"
-								>{formatCurrency(
+								>{formatCLP(
 									selectedAbonoCliente.fiado_maximo - selectedAbonoCliente.fiado_actual
 								)}</span
 							>
@@ -833,12 +823,9 @@
 						>
 						<div class="relative flex items-center">
 							<span class="absolute left-4 text-text-muted font-medium">$</span>
-							<input
-								type="number"
-								min="1"
-								step="1"
+							<MoneyInput
 								id="abonoMonto"
-								class="[appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none w-full rounded-xl border border-border-color bg-bg-primary px-4 py-2.5 pl-8 text-sm text-text-primary focus:border-primario focus:outline-none disabled:opacity-50"
+								class="w-full rounded-xl border border-border-color bg-bg-primary px-4 py-2.5 pl-8 text-sm text-text-primary focus:border-primario focus:outline-none focus:ring-1 focus:ring-primario disabled:opacity-50"
 								placeholder="Ingresa la cantidad a abonar..."
 								bind:value={abonoMonto}
 								disabled={abonoLoading}
