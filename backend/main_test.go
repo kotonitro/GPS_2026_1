@@ -1,8 +1,13 @@
 package main
 
 import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"reflect"
 	"testing"
+
+	"github.com/gin-gonic/gin"
 )
 
 func TestParseAllowedOrigins(t *testing.T) {
@@ -50,5 +55,27 @@ func TestParseAllowedOrigins(t *testing.T) {
 				t.Errorf("parseAllowedOrigins(%q) = %v; esperado %v", c.frontURLs, obtenido, c.esperado)
 			}
 		})
+	}
+}
+
+func TestHealthHandler(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	r.GET("/health", healthHandler)
+
+	w := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/health", nil)
+	r.ServeHTTP(w, req)
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("GET /health = %d; esperado %d", w.Code, http.StatusOK)
+	}
+
+	var cuerpo map[string]string
+	if err := json.Unmarshal(w.Body.Bytes(), &cuerpo); err != nil {
+		t.Fatalf("respuesta de /health no es JSON válido: %v", err)
+	}
+	if cuerpo["status"] != "ok" {
+		t.Errorf("status = %q; esperado %q", cuerpo["status"], "ok")
 	}
 }
