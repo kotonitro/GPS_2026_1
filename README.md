@@ -225,3 +225,7 @@ Las ramas mergeadas o de PRs cerradas se eliminan en local y remoto; las depende
 Este repositorio solo ejecuta CI (`.github/workflows/ci.yml`); no incluye workflow de deploy ni
 credenciales de servidores. Cualquier despliegue a producción debe configurarse fuera de este
 repositorio con su propia infraestructura y secretos.
+
+## Documentación
+
+- [Red local aislada](docs/red-local.md) — topología, plan de IPs, firewall y NTP (Fase 0).
