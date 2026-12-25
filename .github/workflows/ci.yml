@@ -37,7 +37,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Configurar Go (versión desde go.mod)
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
           go-version-file: backend/go.mod
           cache: true
