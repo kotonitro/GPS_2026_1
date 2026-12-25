@@ -1,5 +1,7 @@
 # Stack de laboratorio (Fase 0, issue #110).
 # PostgreSQL + backend + frontend estático servido por Nginx, sin hot-reload ni volúmenes de código.
+# El stack de producción vive en docker-compose.prod.yml (issue #113); comparten la imagen estática
+# del frontend (frontend/Dockerfile.prod + frontend/nginx.conf).
 #
 # Uso:
 #   copiar .env.example a .env, completar valores (ver docs/lab-servidor.md) y ejecutar:
@@ -60,7 +62,7 @@ services:
   frontend:
     build:
       context: ./frontend
-      dockerfile: Dockerfile.lab
+      dockerfile: Dockerfile.prod
       args:
         # El frontend llama a /api en el mismo origen; Nginx lo reenvía al backend.
         VITE_API_URL: /api
