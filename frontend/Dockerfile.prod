@@ -1,6 +1,6 @@
-# Imagen estática del frontend para el laboratorio (issue #110).
-# Compila SvelteKit con adapter-static y sirve `build/` con Nginx, que además
-# hace de proxy para /api y /health hacia el backend.
+# Imagen estática del frontend para producción (issue #113), reutilizada por el
+# laboratorio (issue #110). Compila SvelteKit con adapter-static y sirve `build/`
+# con Nginx, que además hace de proxy para /api y /health hacia el backend.
 
 FROM node:24-alpine AS build
 
@@ -16,7 +16,7 @@ RUN npm run build
 
 FROM nginx:1.29-alpine
 
-COPY nginx.lab.conf /etc/nginx/conf.d/default.conf
+COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/build /usr/share/nginx/html
 
 EXPOSE 80
