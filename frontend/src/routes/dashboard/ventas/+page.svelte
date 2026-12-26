@@ -2285,11 +2285,9 @@
 							</div>
 						</div>
 
-						<h2 class="text-sm font-black uppercase text-neutral-800 m-0 mt-2">MINIMARKET GO</h2>
-						<p class="text-[9px] text-neutral-500 m-0 font-bold">
-							Razón Social: Minimarket Go Limitada
-						</p>
-						<p class="text-[9px] text-neutral-500 m-0">Giro: Almacén y Minimarket</p>
+						<h2 class="text-sm font-black uppercase text-neutral-800 m-0 mt-2">GOMARKET</h2>
+						<p class="text-[9px] text-neutral-500 m-0 font-bold">Razón Social: GoMarket Limitada</p>
+						<p class="text-[9px] text-neutral-500 m-0">Giro: Comercio minorista</p>
 						<p class="text-[9px] text-neutral-500 m-0">Dirección: Talcahuano</p>
 						<p class="text-[9px] text-neutral-500 m-0">Teléfono: +56 2 2345 6789</p>
 					</div>

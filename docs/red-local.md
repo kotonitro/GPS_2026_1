@@ -101,4 +101,5 @@ Reglas:
 - [ ] MAC de cada PC de caja y del servidor.
 - [ ] Instalación de NTP local (servidor o router).
 - [ ] Prueba de firewall desde una PC fuera de la LAN.
-- [ ] Confirmar si se usará Caddy o Nginx como proxy en el servidor (Fase 1).
+- [x] Proxy del servidor definido: **Nginx** (frontend estático + proxy `/api` y `/health`; ver
+  [despliegue-produccion.md](despliegue-produccion.md)).

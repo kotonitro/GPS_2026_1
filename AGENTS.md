@@ -108,6 +108,7 @@ npm run format
 ## Deployment
 
 - This repository has no deploy workflow or server credentials. CI (`.github/workflows/ci.yml`) runs on every PR and on pushes to `main`; deployment is out of scope for this repository.
+- Manual server stacks: `docker-compose.lab.yml` (Fase 0 lab, `docs/lab-servidor.md`) and `docker-compose.prod.yml` (production, `docs/despliegue-produccion.md`). Production requires `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `JWT_SECRET`, `COOKIE_DOMAIN` and `FRONT_URL` in `.env`; only the frontend publishes a port and the DB volume is `gomarket_pg_data`.
 
 ## PR Checklist (from `.github/pull_request_template.md`)
 

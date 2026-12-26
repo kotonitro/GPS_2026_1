@@ -8,11 +8,15 @@ El stack de laboratorio usa `docker-compose.lab.yml`:
 | Servicio | Imagen / build | Puerto en el servidor | Notas |
 | --- | --- | --- | --- |
 | `database` | `postgres:17.10-alpine` | `127.0.0.1:5432` | Solo loopback; volumen `gomarket-lab_pg_data_lab` |
-| `backend` | `backend/Dockerfile` (Go 1.26.3) | interno `8080` | Sin publicación directa; lo proxea Nginx |
-| `frontend` | `frontend/Dockerfile.lab` (Node 24 + Nginx 1.29) | `0.0.0.0:80` | Sirve `build/`, proxy `/api` y `/health` |
+| `backend` | `backend/Dockerfile` (Go 1.27.5) | interno `8080` | Sin publicación directa; lo proxea Nginx |
+| `frontend` | `frontend/Dockerfile.prod` (Node 24 + Nginx 1.29) | `0.0.0.0:80` | Sirve `build/`, proxy `/api` y `/health` |
 
 Los tres servicios usan `restart: unless-stopped` y healthchecks. No hay hot-reload ni
 volúmenes de código: es una ejecución equivalente a producción, sin exponer PostgreSQL.
+
+> El stack de producción vive en `docker-compose.prod.yml` y se documenta en
+> [despliegue-produccion.md](despliegue-produccion.md). El laboratorio comparte con producción la
+> imagen estática del frontend (`frontend/Dockerfile.prod` + `frontend/nginx.conf`).
 
 ## Requisitos
 

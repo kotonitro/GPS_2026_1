@@ -26,7 +26,8 @@ clientes, empleados, promociones, roles y medios de pago, con autenticación por
 ├── backend/                    # API en Go
 │   ├── main.go                 # Entrypoint: carga config, migra, siembra datos y monta /api
 │   ├── go.mod / go.sum
-│   ├── Dockerfile              # Imagen golang:1.26.3-alpine
+│   ├── Dockerfile              # Desarrollo (golang:1.27.5-alpine)
+│   ├── Dockerfile.prod         # Producción (multi-stage → alpine:3.22, sin privilegios)
 │   ├── .air.toml               # Hot-reload en desarrollo
 │   └── internal/
 │       ├── auth/               # Login, JWT, middleware de autenticación
@@ -43,10 +44,15 @@ clientes, empleados, promociones, roles y medios de pago, con autenticación por
 │   ├── src/routes/             # Páginas: login, dashboard (productos, clientes, ventas, ...)
 │   ├── src/lib/                # Cliente API (`api.ts`), stores y componentes
 │   ├── package.json
-│   └── Dockerfile              # Imagen node:24-alpine (dev)
+│   ├── Dockerfile              # Desarrollo (node:24-alpine + Vite)
+│   ├── Dockerfile.prod         # Build estático + Nginx 1.29 (producción y laboratorio)
+│   └── nginx.conf              # SPA con proxy /api y /health al backend
+├── docs/                       # Red local, laboratorio y despliegue de producción
 ├── .github/workflows/
 │   └── ci.yml                  # CI: backend (vet, tests, build) y frontend (check, lint, build)
-├── docker-compose.yml          # Postgres + backend + frontend
+├── docker-compose.yml          # Desarrollo: Postgres + backend (Air) + frontend (Vite)
+├── docker-compose.lab.yml      # Laboratorio Fase 0 (ver docs/lab-servidor.md)
+├── docker-compose.prod.yml     # Producción (ver docs/despliegue-produccion.md)
 └── .env.example                # Plantilla de variables de entorno
 ```
 
@@ -106,6 +112,22 @@ roles `Admin` y `Empleado`, caja `Caja Principal` y los medios de pago `Efectivo
 `Fiado`. El administrador inicial **solo** se crea si defines `INITIAL_ADMIN_USER` e
 `INITIAL_ADMIN_PASSWORD` (mínimo 8 caracteres) y todavía no existe ningún admin; si faltan, el
 backend arranca sin crear credenciales por defecto y lo avisa en el log.
+
+## Despliegue en el servidor del local
+
+El stack de producción (`docker-compose.prod.yml`) usa PostgreSQL sin puerto publicado, backend con
+imagen multi-stage y frontend estático servido por Nginx con proxy a `/api` y `/health`:
+
+```bash
+cp .env.example .env   # completar valores de producción (ver la guía)
+docker compose -f docker-compose.prod.yml up -d --build
+```
+
+Guía completa (variables, puertos, volumen, verificación en la LAN y solución de problemas):
+[docs/despliegue-produccion.md](docs/despliegue-produccion.md).
+
+Para las pruebas de Fase 0 en el laboratorio existe `docker-compose.lab.yml`
+(ver [docs/lab-servidor.md](docs/lab-servidor.md)).
 
 ## Ejecución local (sin Docker)
 
@@ -223,9 +245,11 @@ Las ramas mergeadas o de PRs cerradas se eliminan en local y remoto; las depende
 ## Despliegue
 
 Este repositorio solo ejecuta CI (`.github/workflows/ci.yml`); no incluye workflow de deploy ni
-credenciales de servidores. Cualquier despliegue a producción debe configurarse fuera de este
-repositorio con su propia infraestructura y secretos.
+credenciales de servidores. El despliegue en el servidor del local es manual y se documenta en
+[docs/despliegue-produccion.md](docs/despliegue-produccion.md) (`docker-compose.prod.yml`).
 
 ## Documentación
 
 - [Red local aislada](docs/red-local.md) — topología, plan de IPs, firewall y NTP (Fase 0).
+- [Servidor de laboratorio](docs/lab-servidor.md) — stack de pruebas con Docker (`docker-compose.lab.yml`, Fase 0).
+- [Despliegue de producción](docs/despliegue-produccion.md) — stack de producción (`docker-compose.prod.yml`, Fase 1).
