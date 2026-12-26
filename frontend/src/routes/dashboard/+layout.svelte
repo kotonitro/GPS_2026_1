@@ -227,9 +227,9 @@
 						: 'pointer-events-none opacity-40 cursor-not-allowed'}"
 					onclick={closeSidebar}
 				>
-					<img src={logo} alt="MinimarketGo" class="h-11 w-11 rounded-lg object-cover" />
+					<img src={logo} alt="GoMarket" class="h-11 w-11 rounded-lg object-cover" />
 					<div class="flex flex-col">
-						<h2 class="text-lg font-semibold leading-tight text-white">MinimarketGo</h2>
+						<h2 class="text-lg font-semibold leading-tight text-white">GoMarket</h2>
 						<p class="text-xs font-medium text-primario">Gestión comercial</p>
 					</div>
 				</a>
