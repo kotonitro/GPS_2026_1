@@ -10,6 +10,8 @@
 	} from '$lib/api';
 	import { auth } from '$lib/authStore.svelte';
 	import { toast } from '$lib/toastStore.svelte';
+	import MoneyInput from '$lib/components/MoneyInput.svelte';
+	import { formatCLP } from '$lib/money';
 
 	let promociones = $state<any[]>([]);
 	let productos = $state<any[]>([]);
@@ -30,7 +32,7 @@
 
 	let lleva = $state<number | string>('');
 	let paga = $state<number | string>('');
-	let descuento = $state<number | string>('');
+	let descuento = $state<number | ''>('');
 	let editandoId = $state<string | null>(null);
 
 	let fechaInicio = $state('');
@@ -137,6 +139,12 @@
 		comboSeleccionados = comboSeleccionados.filter((pId) => pId !== id);
 	}
 
+	function handleTipoChange(e: Event & { currentTarget: HTMLSelectElement }) {
+		tipoPromocion = e.currentTarget.value;
+		// El descuento en monto y en porcentaje no son intercambiables.
+		descuento = '';
+	}
+
 	// Limpiar selecciones si cambia el tipo de promoción
 	$effect(() => {
 		if (tipoPromocion) {
@@ -155,6 +163,17 @@
 		}
 		if (tipoPromocion !== 'COMBO' && !productoSeleccionado) {
 			if (toast) toast.show('Debes seleccionar un producto.', 'error');
+			return;
+		}
+		if (
+			(tipoPromocion === 'precio_fijo' || tipoPromocion === 'COMBO') &&
+			!(Number(descuento) > 0)
+		) {
+			if (toast) toast.show('El monto debe ser mayor a $0.', 'error');
+			return;
+		}
+		if (tipoPromocion === 'porcentaje' && !(Number(descuento) >= 1 && Number(descuento) <= 100)) {
+			if (toast) toast.show('El porcentaje debe estar entre 1 y 100.', 'error');
 			return;
 		}
 
@@ -266,12 +285,12 @@
 		} else if (promo.tipo === 'porcentaje') {
 			return `${promo.descuento}%`;
 		} else if (promo.tipo === 'COMBO') {
-			return `$${promo.descuento}`;
+			return formatCLP(promo.descuento);
 		} else {
 			if (producto && producto.precio > 0) {
 				return Math.round((promo.descuento / producto.precio) * 100) + '%';
 			}
-			return `$${promo.descuento}`;
+			return formatCLP(promo.descuento);
 		}
 	}
 
@@ -279,7 +298,7 @@
 		if (promo.tipo === 'NXM') return `${promo.lleva}x${promo.paga} en ${nombreProd}`;
 		if (promo.tipo === 'porcentaje') return `${promo.descuento}% en ${nombreProd}`;
 		if (promo.tipo === 'COMBO') return `Combo Especial`;
-		return `$${promo.descuento} de dcto. en ${nombreProd}`;
+		return `${formatCLP(promo.descuento)} de dcto. en ${nombreProd}`;
 	}
 
 	function generarNombresCombo(promo: any) {
@@ -734,7 +753,8 @@
 						>
 						<select
 							id="tipoPromo"
-							bind:value={tipoPromocion}
+							value={tipoPromocion}
+							onchange={handleTipoChange}
 							class="rounded-lg border border-[rgba(15,30,54,0.15)] bg-white px-4 py-3 text-sm text-text-primary outline-none focus:border-primario focus:ring-1 focus:ring-primario dark:bg-bg-primary"
 						>
 							<option value="NXM">Lleva X, Paga Y (Ej. 3x2)</option>
@@ -919,14 +939,11 @@
 										? 'Precio Final del Combo ($):'
 										: 'Monto a descontar ($):'}</label
 								>
-								<input
+								<MoneyInput
 									id="inputDesc"
-									type="number"
-									min="1"
 									bind:value={descuento}
 									required
 									class="rounded-lg border border-[rgba(15,30,54,0.15)] bg-white px-4 py-3 text-sm text-text-primary outline-none focus:border-primario focus:ring-1 focus:ring-primario dark:bg-bg-primary"
-									style="color-scheme: dark;"
 								/>
 							</div>
 						{:else if tipoPromocion === 'porcentaje'}

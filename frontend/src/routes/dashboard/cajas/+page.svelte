@@ -15,6 +15,7 @@
 	} from '@lucide/svelte';
 	import { toast } from '$lib/toastStore.svelte';
 	import { apiCajas, checkSession } from '$lib/api';
+	import { formatCLP } from '$lib/money';
 	import { goto } from '$app/navigation';
 
 	let cajas = $state<any[]>([]);
@@ -83,14 +84,6 @@
 		} finally {
 			isLoading = false;
 		}
-	}
-
-	function formatCurrency(amount: number) {
-		return new Intl.NumberFormat('es-CL', {
-			style: 'currency',
-			currency: 'CLP',
-			maximumFractionDigits: 0
-		}).format(amount);
 	}
 
 	function clearErrors() {
@@ -327,7 +320,7 @@
 
 							<td class="px-6 py-4 font-medium text-text-primary">
 								{#if turno}
-									{formatCurrency(turno.saldo_esperado)}
+									{formatCLP(turno.saldo_esperado)}
 								{:else}
 									<span class="text-text-muted">—</span>
 								{/if}
