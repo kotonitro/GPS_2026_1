@@ -1,0 +1,97 @@
+# Stack de producción (Fase 1, issue #113).
+# PostgreSQL + backend + frontend estático servido por Nginx, sin hot-reload ni volúmenes de código.
+# Solo el frontend publica un puerto (HTTP_PORT, 80 por defecto); PostgreSQL y backend quedan
+# accesibles únicamente desde la red interna de Compose.
+#
+# Uso:
+#   copiar .env.example a .env, completar valores (ver docs/despliegue-produccion.md) y ejecutar:
+#   docker compose -f docker-compose.prod.yml up -d --build
+name: gomarket
+
+# Rotación de logs de Docker para no llenar el disco del servidor (10 MB x 3 archivos por servicio).
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  database:
+    image: postgres:17.10-alpine
+    container_name: gomarket_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USER:?define DB_USER en .env}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?define DB_PASSWORD en .env}
+      POSTGRES_DB: ${DB_NAME:?define DB_NAME en .env}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    logging: *default-logging
+    # Sin `ports`: PostgreSQL no se publica ni en el loopback; solo red interna de Compose.
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.prod
+    container_name: gomarket_backend
+    restart: unless-stopped
+    depends_on:
+      database:
+        condition: service_healthy
+    environment:
+      DB_HOST: database
+      DB_PORT: "5432"
+      DB_USER: ${DB_USER:?define DB_USER en .env}
+      DB_PASSWORD: ${DB_PASSWORD:?define DB_PASSWORD en .env}
+      DB_NAME: ${DB_NAME:?define DB_NAME en .env}
+      JWT_SECRET: ${JWT_SECRET:?define JWT_SECRET en .env}
+      COOKIE_DOMAIN: ${COOKIE_DOMAIN:?define COOKIE_DOMAIN en .env}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      FRONT_URL: ${FRONT_URL:?define FRONT_URL en .env}
+      INITIAL_ADMIN_USER: ${INITIAL_ADMIN_USER:-}
+      INITIAL_ADMIN_PASSWORD: ${INITIAL_ADMIN_PASSWORD:-}
+      GIN_MODE: release
+    expose:
+      # Solo accesible desde la red interna de Compose (Nginx hace de proxy).
+      - "8080"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/health || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 15s
+    logging: *default-logging
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.prod
+      args:
+        # El frontend llama a /api en el mismo origen; Nginx lo reenvía al backend.
+        VITE_API_URL: /api
+    container_name: gomarket_frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      # Único puerto publicado a la LAN (firewall: ver docs/red-local.md).
+      - "${HTTP_PORT:-80}:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/health || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    logging: *default-logging
+
+# Volumen persistente de PostgreSQL. Compose lo nombra `gomarket_pg_data` por el proyecto `gomarket`.
+# `docker compose -f docker-compose.prod.yml down` no lo borra; `down -v` sí lo elimina.
+volumes:
+  pg_data:
